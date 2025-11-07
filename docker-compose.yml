@@ -1,0 +1,84 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: ncr-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: ncr_user
+      POSTGRES_PASSWORD: ncr_password
+      POSTGRES_DB: ncr_db
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks:
+      - ncr-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ncr_user -d ncr_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: ncr-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    networks:
+      - ncr-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # Backend API
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: ncr-backend
+    ports:
+      - "8000:8000"
+    environment:
+      DB_USER: ncr_user
+      DB_PASSWORD: ncr_password
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ncr_db
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      SECRET_KEY: your-secret-key-change-this
+      FRONTEND_URL: http://localhost:3000
+      # Keycloak settings (optional)
+      KEYCLOAK_URL: http://localhost:8080
+      KEYCLOAK_REALM: ncr
+      KEYCLOAK_CLIENT_ID: ncr-client
+      # Proxmox settings (add your actual values)
+      PVE_HOST: ${PVE_HOST:-10.10.0.1}
+      PVE_USER: ${PVE_USER:-root@pam}
+      PVE_PASSWORD: ${PVE_PASSWORD:-password}
+      PVE_VERIFY_SSL: false
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./backend:/app
+    networks:
+      - ncr-network
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+
+networks:
+  ncr-network:
+    driver: bridge
+
+volumes:
+  postgres-data:
+  redis-data:

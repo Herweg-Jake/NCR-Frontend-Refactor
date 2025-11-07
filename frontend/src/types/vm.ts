@@ -1,0 +1,41 @@
+export type VMStatus = 'running' | 'stopped' | 'starting' | 'stopping' | 'error';
+export type VMType = 'vm' | 'container' | 'lxc' | 'qemu';
+
+export interface VM {
+  id: string;
+  vmid: number;
+  name: string;
+  status: VMStatus;
+  type: VMType;
+  node: string;
+  uptime?: number;
+  cpu?: number;
+  memory?: number;
+  maxmem?: number;
+  disk?: number;
+  maxdisk?: number;
+  netin?: number;
+  netout?: number;
+  template?: string;
+  vm_type?: VMType
+}
+
+export interface VMEnvironment {
+  id: number;
+  name: string;
+  vms: VM[];
+  courseId: number;
+  courseName: string;
+}
+
+export interface VMOperation {
+  action: 'start' | 'stop' | 'restart' | 'reset' | 'suspend' | 'resume';
+  vmId: string;
+}
+
+export interface ConsoleConfig {
+  ticket?: string;  // Make it optional with ?
+  wsUrl?: string;
+  password?: string;
+  port?: number;
+}
