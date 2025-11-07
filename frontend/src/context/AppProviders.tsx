@@ -2,6 +2,7 @@ import React from 'react';
 import { AuthProvider } from './AuthContext';
 import { WebSocketProvider } from './WebSocketContext';
 import { NotificationProvider } from './NotificationContext';
+import { ThemeProvider } from '@/components/ui/theme-provider';
 
 interface AppProvidersProps {
   children: React.ReactNode;
@@ -9,10 +10,12 @@ interface AppProvidersProps {
 
 export const AppProviders: React.FC<AppProvidersProps> = ({ children }) => {
   return (
-    <AuthProvider>
-      <NotificationProvider>
-        <WebSocketProvider>{children}</WebSocketProvider>
-      </NotificationProvider>
-    </AuthProvider>
+    <ThemeProvider attribute="class" defaultTheme="light" enableSystem>
+      <AuthProvider>
+        <NotificationProvider>
+          <WebSocketProvider>{children}</WebSocketProvider>
+        </NotificationProvider>
+      </AuthProvider>
+    </ThemeProvider>
   );
 };

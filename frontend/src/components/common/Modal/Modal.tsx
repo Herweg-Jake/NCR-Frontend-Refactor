@@ -36,14 +36,14 @@ export const Modal: React.FC<ModalProps> = ({
 
         {/* Modal */}
         <div
-          className={`relative bg-white rounded-lg shadow-xl ${sizeClasses[size]} w-full transform transition-all`}
+          className={`relative bg-card text-card-foreground rounded-lg shadow-xl ${sizeClasses[size]} w-full transform transition-all border`}
         >
           {/* Header */}
-          <div className="flex items-center justify-between p-4 border-b">
-            <h3 className="text-lg font-semibold text-gray-900">{title}</h3>
+          <div className="flex items-center justify-between p-4 border-b border-border">
+            <h3 className="text-lg font-semibold">{title}</h3>
             <button
               onClick={onClose}
-              className="text-gray-400 hover:text-gray-600"
+              className="text-muted-foreground hover:text-foreground transition-colors"
             >
               <X className="h-5 w-5" />
             </button>

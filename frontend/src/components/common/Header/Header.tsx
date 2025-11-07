@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { useWebSocket } from '@/context/WebSocketContext';
 import { Wifi, WifiOff, LogOut, User, Shield, GraduationCap } from 'lucide-react';
+import { ThemeToggle } from '@/components/ui/theme-toggle';
 
 export const Header: React.FC = () => {
   const { user, isAdmin, isInstructor, logout } = useAuth();
@@ -25,7 +26,7 @@ export const Header: React.FC = () => {
       <div className="container mx-auto px-4">
         <div className="flex justify-between items-center h-16">
           <div className="flex items-center space-x-4">
-            <Link to="/" className="text-xl font-bold hover:text-gray-200">
+            <Link to="/" className="text-xl font-bold hover:text-blue-200 transition-colors">
               Nevada Cyber Range
             </Link>
           </div>
@@ -43,6 +44,9 @@ export const Header: React.FC = () => {
               </span>
             </div>
 
+            {/* Theme Toggle */}
+            <ThemeToggle />
+
             {/* User Info */}
             {user && (
               <div className="flex items-center space-x-2">
@@ -55,7 +59,7 @@ export const Header: React.FC = () => {
             {/* Logout */}
             <button
               onClick={handleLogout}
-              className="flex items-center space-x-2 hover:text-gray-200"
+              className="flex items-center space-x-2 hover:text-blue-200 transition-colors"
             >
               <LogOut className="h-4 w-4" />
               <span className="text-sm">Logout</span>
