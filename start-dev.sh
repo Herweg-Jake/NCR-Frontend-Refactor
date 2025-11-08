@@ -47,22 +47,47 @@ echo -e "\n${YELLOW}Starting backend services...${NC}"
 
 # Option 1: Using Docker Compose
 if [ -f "docker-compose.yml" ]; then
-    docker-compose down
+    echo -e "${BLUE}Using Docker Compose...${NC}"
+    docker-compose down 2>/dev/null
     docker-compose up -d
-    
-    # Wait for services
-    sleep 5
-    
-    # Check backend health
-    until curl -f http://localhost:8000/health &>/dev/null; do
-        echo "Waiting for backend..."
-        sleep 2
-    done
-    echo -e "${GREEN}Backend is ready!${NC}"
+
+    if [ $? -ne 0 ]; then
+        echo -e "${RED}❌ Failed to start Docker services${NC}"
+        echo -e "${YELLOW}⚠️  Continuing anyway - backend may not be available${NC}"
+    else
+        # Wait for services with timeout
+        echo -e "${BLUE}Waiting for backend to be ready...${NC}"
+        TIMEOUT=30
+        ELAPSED=0
+
+        while [ $ELAPSED -lt $TIMEOUT ]; do
+            if curl -f http://localhost:8000/health &>/dev/null; then
+                echo -e "${GREEN}✅ Backend is ready!${NC}"
+                break
+            fi
+
+            if [ $ELAPSED -eq 0 ]; then
+                echo -n "Waiting"
+            else
+                echo -n "."
+            fi
+
+            sleep 2
+            ELAPSED=$((ELAPSED + 2))
+        done
+        echo ""
+
+        if [ $ELAPSED -ge $TIMEOUT ]; then
+            echo -e "${YELLOW}⚠️  Backend health check timed out after ${TIMEOUT}s${NC}"
+            echo -e "${YELLOW}   The backend might still be starting. Check logs with: docker logs ncr-backend${NC}"
+        fi
+    fi
     
 else
     # Option 2: Using individual Docker containers
-    echo "Starting PostgreSQL..."
+    echo -e "${BLUE}Using individual Docker containers...${NC}"
+
+    echo -e "${BLUE}Starting PostgreSQL...${NC}"
     docker stop ncr-postgres 2>/dev/null
     docker rm ncr-postgres 2>/dev/null
     docker run -d --name ncr-postgres \
@@ -70,31 +95,49 @@ else
         -e POSTGRES_PASSWORD=ncr_password \
         -e POSTGRES_DB=ncr_db \
         -p 5432:5432 \
-        postgres:15-alpine
-    
-    echo "Starting Redis..."
+        postgres:15-alpine 2>/dev/null
+
+    if [ $? -ne 0 ]; then
+        echo -e "${RED}❌ Failed to start PostgreSQL${NC}"
+    else
+        echo -e "${GREEN}✅ PostgreSQL started${NC}"
+    fi
+
+    echo -e "${BLUE}Starting Redis...${NC}"
     docker stop ncr-redis 2>/dev/null
     docker rm ncr-redis 2>/dev/null
     docker run -d --name ncr-redis \
         -p 6379:6379 \
-        redis:7-alpine
-    
+        redis:7-alpine 2>/dev/null
+
+    if [ $? -ne 0 ]; then
+        echo -e "${RED}❌ Failed to start Redis${NC}"
+    else
+        echo -e "${GREEN}✅ Redis started${NC}"
+    fi
+
     # Wait for services
     sleep 5
-    
+
     # Start backend Python app
-    echo "Starting backend application..."
+    echo -e "${BLUE}Starting backend application...${NC}"
     cd backend
     if [ ! -d "venv" ]; then
+        echo -e "${BLUE}Creating Python virtual environment...${NC}"
         python3 -m venv venv
     fi
-    source venv/bin/activate
-    pip install -q -r requirements.txt
-    
-    # Start backend in background
-    python main.py &
-    BACKEND_PID=$!
-    echo "Backend PID: $BACKEND_PID"
+
+    if [ -f "venv/bin/activate" ]; then
+        source venv/bin/activate
+        pip install -q -r requirements.txt
+
+        # Start backend in background
+        python main.py &
+        BACKEND_PID=$!
+        echo -e "${GREEN}✅ Backend started (PID: $BACKEND_PID)${NC}"
+    else
+        echo -e "${RED}❌ Failed to create Python virtual environment${NC}"
+    fi
     cd ..
 fi
 
@@ -122,17 +165,23 @@ FRONTEND_PID=$!
 cd ..
 
 echo -e "\n${GREEN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
-echo -e "${GREEN}✨ NCR Development Environment is Ready! ✨${NC}"
+echo -e "${GREEN}✨ NCR Development Environment Started! ✨${NC}"
 echo -e "${GREEN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
 echo -e ""
+echo -e "${BLUE}📍 Service URLs:${NC}"
 echo -e "  ${BLUE}🌐 Frontend:${NC}     ${GREEN}http://localhost:3000${NC}"
-echo -e "  ${BLUE}🔌 Backend API:${NC}  ${GREEN}http://localhost:8000${NC}"
+echo -e "  ${BLUE}🔌 Backend API:${NC}  ${GREEN}http://localhost:8000${NC} ${YELLOW}(check if running)${NC}"
 echo -e "  ${BLUE}📚 API Docs:${NC}     ${GREEN}http://localhost:8000/docs${NC}"
 echo -e ""
 echo -e "${YELLOW}💡 Features:${NC}"
 echo -e "  • Dark/Light theme toggle in header"
 echo -e "  • Real-time WebSocket connections"
 echo -e "  • VM management interface"
+echo -e ""
+echo -e "${YELLOW}📝 Notes:${NC}"
+echo -e "  • If backend didn't start, check Docker is running"
+echo -e "  • View Docker logs: ${BLUE}docker logs ncr-backend${NC}"
+echo -e "  • Frontend will work for UI testing even without backend"
 echo -e ""
 echo -e "${YELLOW}Press Ctrl+C to stop all services${NC}"
 echo -e ""
@@ -149,24 +198,32 @@ cleanup() {
         kill $FRONTEND_PID 2>/dev/null
         # Kill any remaining node processes for vite
         pkill -f "vite" 2>/dev/null
+        echo -e "${GREEN}✅ Frontend stopped${NC}"
     fi
 
     # Kill backend
     if [ ! -z "$BACKEND_PID" ]; then
         echo -e "${BLUE}Stopping backend...${NC}"
         kill $BACKEND_PID 2>/dev/null
+        echo -e "${GREEN}✅ Backend stopped${NC}"
     fi
 
     # Stop Docker services
-    if [ -f "docker-compose.yml" ]; then
-        echo -e "${BLUE}Stopping Docker services...${NC}"
-        docker-compose down -v 2>/dev/null
-    else
-        docker stop ncr-postgres ncr-redis 2>/dev/null
-        docker rm ncr-postgres ncr-redis 2>/dev/null
+    if command -v docker &> /dev/null; then
+        if [ -f "docker-compose.yml" ]; then
+            echo -e "${BLUE}Stopping Docker services...${NC}"
+            if docker-compose down -v 2>/dev/null; then
+                echo -e "${GREEN}✅ Docker services stopped${NC}"
+            else
+                echo -e "${YELLOW}⚠️  Could not stop Docker services (may not be running)${NC}"
+            fi
+        else
+            docker stop ncr-postgres ncr-redis 2>/dev/null
+            docker rm ncr-postgres ncr-redis 2>/dev/null
+        fi
     fi
 
-    echo -e "${GREEN}✅ Shutdown complete${NC}"
+    echo -e "\n${GREEN}✅ Shutdown complete${NC}"
     exit 0
 }
 
