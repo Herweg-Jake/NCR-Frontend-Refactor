@@ -87,8 +87,21 @@ Make sure you have these installed:
 
 ## 🐛 Troubleshooting
 
+### "Waiting for backend..." gets stuck
+If you see the script waiting for the backend indefinitely:
+
+1. **The script now has a 30-second timeout** - it will continue even if backend doesn't respond
+2. **Check if Docker is running**: `docker ps`
+3. **View backend logs**: `docker logs ncr-backend`
+4. **The frontend will still start** - you can test the UI even without a backend
+
+Common causes:
+- Docker not running or not installed
+- Backend container has errors (check logs)
+- Port 8000 already in use by another service
+
 ### Port already in use
-If ports 3000 or 8000 are already in use, you'll need to:
+If ports 3000 or 8000 are already in use:
 1. Stop the services using those ports
 2. Or modify the ports in the configuration files
 
@@ -105,10 +118,29 @@ Check if Docker is running:
 docker ps
 ```
 
+View Docker container logs:
+```bash
+docker logs ncr-backend    # Backend API logs
+docker logs ncr-postgres   # Database logs
+docker logs ncr-redis      # Redis logs
+```
+
 Restart Docker services:
 ```bash
 npm run docker:down
 npm run docker:up
+```
+
+### Frontend starts but backend isn't available
+The startup script will continue even if the backend fails. This allows you to:
+- Test the frontend UI and theme
+- Develop frontend components
+- The backend may still be starting (takes up to 30s)
+
+Check backend status:
+```bash
+curl http://localhost:8000/health
+# Should return: {"status":"ok"}
 ```
 
 ## 💡 Tips
