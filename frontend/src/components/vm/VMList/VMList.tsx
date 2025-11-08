@@ -22,7 +22,10 @@ export const VMList: React.FC<VMListProps> = ({
     return <LoadingSpinner text="Loading virtual machines..." />;
   }
 
-  if (vms.length === 0) {
+  // Defensive check: ensure vms is an array
+  const vmArray = Array.isArray(vms) ? vms : [];
+
+  if (vmArray.length === 0) {
     return (
       <EmptyState
         icon={<Server className="h-12 w-12 text-gray-400" />}
@@ -34,7 +37,7 @@ export const VMList: React.FC<VMListProps> = ({
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-      {vms.map((vm) => (
+      {vmArray.map((vm) => (
         <VMCard
           key={vm.id}
           vm={vm}
