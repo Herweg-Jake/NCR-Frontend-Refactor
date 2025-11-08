@@ -1,14 +1,26 @@
 import { apiClient } from './client';
 import { VM, VMEnvironment, VMOperation, ConsoleConfig } from '@/types/vm';
 
+interface VMListResponse {
+  vms: VM[];
+  total: number;
+}
+
+interface EnvironmentsResponse {
+  environments: VMEnvironment[];
+  total: number;
+}
+
 class VMService {
   async getEnvironments(): Promise<VMEnvironment[]> {
-    return apiClient.get<VMEnvironment[]>('/vm/environments');
+    const response = await apiClient.get<EnvironmentsResponse>('/vm/environments');
+    return response.environments || [];
   }
 
   async getVMs(environmentId?: number): Promise<VM[]> {
     const params = environmentId ? { environment_id: environmentId } : {};
-    return apiClient.get<VM[]>('/vm/list', params);
+    const response = await apiClient.get<VMListResponse>('/vm/list', params);
+    return response.vms || [];
   }
 
   async startVM(vmId: string): Promise<void> {
