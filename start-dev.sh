@@ -7,6 +7,7 @@ echo "🚀 Starting NCR Development Environment..."
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
 # Check requirements
@@ -20,11 +21,17 @@ check_requirement() {
     fi
 }
 
-echo "Checking requirements..."
-check_requirement docker
-check_requirement docker-compose
-check_requirement node
-check_requirement npm
+echo -e "${BLUE}Checking requirements...${NC}"
+REQUIREMENTS_OK=true
+check_requirement docker || REQUIREMENTS_OK=false
+check_requirement docker-compose || REQUIREMENTS_OK=false
+check_requirement node || REQUIREMENTS_OK=false
+check_requirement npm || REQUIREMENTS_OK=false
+
+if [ "$REQUIREMENTS_OK" = false ]; then
+    echo -e "${RED}❌ Missing required dependencies. Please install them and try again.${NC}"
+    exit 1
+fi
 
 # Function to wait for service
 wait_for_service() {
@@ -95,44 +102,72 @@ fi
 echo -e "\n${YELLOW}Starting frontend...${NC}"
 cd frontend
 
-# Install dependencies if needed
-if [ ! -d "node_modules" ]; then
-    echo "Installing frontend dependencies..."
+# Check if dependencies need to be installed/updated
+if [ ! -d "node_modules" ] || [ package.json -nt node_modules ]; then
+    echo -e "${BLUE}Installing/updating frontend dependencies...${NC}"
     npm install
+    if [ $? -ne 0 ]; then
+        echo -e "${RED}❌ Failed to install frontend dependencies${NC}"
+        exit 1
+    fi
+    echo -e "${GREEN}✅ Frontend dependencies installed${NC}"
+else
+    echo -e "${GREEN}✅ Frontend dependencies up to date${NC}"
 fi
 
 # Start frontend
-echo -e "${GREEN}Starting frontend development server...${NC}"
+echo -e "${BLUE}Starting frontend development server...${NC}"
 npm run dev &
 FRONTEND_PID=$!
+cd ..
 
-echo -e "\n${GREEN}✨ NCR is ready!${NC}"
-echo -e "Frontend: ${GREEN}http://localhost:3000${NC}"
-echo -e "Backend API: ${GREEN}http://localhost:8000${NC}"
-echo -e "API Docs: ${GREEN}http://localhost:8000/docs${NC}"
-echo -e "\nPress Ctrl+C to stop all services"
+echo -e "\n${GREEN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+echo -e "${GREEN}✨ NCR Development Environment is Ready! ✨${NC}"
+echo -e "${GREEN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+echo -e ""
+echo -e "  ${BLUE}🌐 Frontend:${NC}     ${GREEN}http://localhost:3000${NC}"
+echo -e "  ${BLUE}🔌 Backend API:${NC}  ${GREEN}http://localhost:8000${NC}"
+echo -e "  ${BLUE}📚 API Docs:${NC}     ${GREEN}http://localhost:8000/docs${NC}"
+echo -e ""
+echo -e "${YELLOW}💡 Features:${NC}"
+echo -e "  • Dark/Light theme toggle in header"
+echo -e "  • Real-time WebSocket connections"
+echo -e "  • VM management interface"
+echo -e ""
+echo -e "${YELLOW}Press Ctrl+C to stop all services${NC}"
+echo -e ""
 
 # Handle shutdown
-trap cleanup EXIT
+trap cleanup INT TERM EXIT
 
 cleanup() {
-    echo -e "\n${YELLOW}Shutting down services...${NC}"
-    
+    echo -e "\n${YELLOW}🛑 Shutting down services...${NC}"
+
+    # Kill frontend
     if [ ! -z "$FRONTEND_PID" ]; then
+        echo -e "${BLUE}Stopping frontend...${NC}"
         kill $FRONTEND_PID 2>/dev/null
+        # Kill any remaining node processes for vite
+        pkill -f "vite" 2>/dev/null
     fi
-    
+
+    # Kill backend
     if [ ! -z "$BACKEND_PID" ]; then
+        echo -e "${BLUE}Stopping backend...${NC}"
         kill $BACKEND_PID 2>/dev/null
     fi
-    
+
+    # Stop Docker services
     if [ -f "docker-compose.yml" ]; then
-        docker-compose down
+        echo -e "${BLUE}Stopping Docker services...${NC}"
+        docker-compose down -v 2>/dev/null
     else
         docker stop ncr-postgres ncr-redis 2>/dev/null
+        docker rm ncr-postgres ncr-redis 2>/dev/null
     fi
-    
-    echo -e "${GREEN}Shutdown complete${NC}"
+
+    echo -e "${GREEN}✅ Shutdown complete${NC}"
+    exit 0
 }
 
 # Wait for user interrupt
