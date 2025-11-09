@@ -24,7 +24,7 @@ check_requirement() {
 echo -e "${BLUE}Checking requirements...${NC}"
 REQUIREMENTS_OK=true
 check_requirement docker || REQUIREMENTS_OK=false
-check_requirement docker-compose || REQUIREMENTS_OK=false
+check_requirement docker compose || REQUIREMENTS_OK=false
 check_requirement node || REQUIREMENTS_OK=false
 check_requirement npm || REQUIREMENTS_OK=false
 
@@ -48,8 +48,8 @@ echo -e "\n${YELLOW}Starting backend services...${NC}"
 # Option 1: Using Docker Compose
 if [ -f "docker-compose.yml" ]; then
     echo -e "${BLUE}Using Docker Compose...${NC}"
-    docker-compose down 2>/dev/null
-    docker-compose up -d
+    docker compose down 2>/dev/null
+    docker compose up -d
 
     if [ $? -ne 0 ]; then
         echo -e "${RED}❌ Failed to start Docker services${NC}"
@@ -212,7 +212,7 @@ cleanup() {
     if command -v docker &> /dev/null; then
         if [ -f "docker-compose.yml" ]; then
             echo -e "${BLUE}Stopping Docker services...${NC}"
-            if docker-compose down -v 2>/dev/null; then
+            if docker compose down -v 2>/dev/null; then
                 echo -e "${GREEN}✅ Docker services stopped${NC}"
             else
                 echo -e "${YELLOW}⚠️  Could not stop Docker services (may not be running)${NC}"
