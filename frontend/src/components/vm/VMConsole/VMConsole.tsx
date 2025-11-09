@@ -56,10 +56,12 @@ export const VMConsole: React.FC<VMConsoleProps> = ({ vm, onClose, className = '
       setIsLoading(true);
       setError(null);
       setIsConnected(false);
-      
-      // Get console configuration from backend
-      const config = await vmService.getConsoleConfig(vm.id);
-      
+
+      // Get console configuration from backend using environment ID
+      // Use env_id if available, otherwise fall back to vm.id
+      const envId = vm.env_id ? vm.env_id.toString() : vm.id;
+      const config = await vmService.getConsoleConfig(envId);
+
       // Dynamically import RFB from noVNC
       const RFBModule = await import('@novnc/novnc/lib/rfb.js');
       const RFB = RFBModule.default;
@@ -67,23 +69,23 @@ export const VMConsole: React.FC<VMConsoleProps> = ({ vm, onClose, className = '
       if (!canvasRef.current) {
         throw new Error('Canvas container not ready');
       }
-      
+
       if (!RFB) {
         throw new Error('Failed to load noVNC library');
       }
 
       // Build WebSocket URL for noVNC connection
       let wsUrl: string;
-      
+
       if (config.wsUrl) {
-        // Use provided WebSocket URL
+        // Use provided WebSocket URL from backend
         wsUrl = config.wsUrl;
       } else {
-        // Construct WebSocket URL
+        // Construct WebSocket URL using environment ID
         const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
         const host = window.location.host;
-        wsUrl = `${protocol}://${host}/api/v1/vm/${vm.id}/console/ws`;
-        
+        wsUrl = `${protocol}://${host}/api/v1/vm/vnc/${envId}`;
+
         if (config.ticket) {
           wsUrl += `?ticket=${encodeURIComponent(config.ticket)}`;
         }

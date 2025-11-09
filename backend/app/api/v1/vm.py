@@ -38,26 +38,30 @@ async def get_user_vm(request: Request, db: Session = Depends(get_db)):
             .filter(Environment.student_id == user.id)
             .first()
         )
-        
+
         if not environment:
             return {
                 "has_vm": False,
                 "message": "No active VM found for your account"
             }
-        
-        # hardcoded for now
-        vnc_url = f"http://10.10.0.228:5801/vnc.html?autoconnect=true&resize=remote&quality=1&compression=10"
-        # vnc_url = f"http://192.168.15.212:5801/vnc.html?autoconnect=true&resize=remote&quality=1&compression=10"
+
+        # Generate console URL dynamically
+        # Use the new console endpoint which handles proxy routing
+        console_url = f"/api/v1/vm/console/{environment.id}"
+
         environment.last_accessed = func.now()
         db.commit()
-        
+
         return {
             "has_vm": True,
             "vm_details": {
                 "id": environment.vmid,
+                "env_id": environment.id,
                 "name": environment.instance_name,
                 "status": environment.status,
-                "vnc_url": vnc_url
+                "console_url": console_url,
+                "vm_type": environment.vm_type,
+                "ip_address": environment.ip_address
             }
         }
         
@@ -117,6 +121,9 @@ async def get_user_environments(request: Request, db: Session = Depends(get_db))
             }
             
             for env in environments:
+                # Generate console URL for each environment
+                console_url = f"/api/v1/vm/console/{env.id}"
+
                 env_data = {
                     "id": env.id,
                     "name": env.instance_name,
@@ -124,13 +131,14 @@ async def get_user_environments(request: Request, db: Session = Depends(get_db))
                     "vm_type": env.vm_type,
                     "ip_address": env.ip_address,
                     "vmid": env.vmid,
+                    "console_url": console_url,
                     "last_accessed": env.last_accessed.isoformat() if env.last_accessed else None
                 }
-                
+
                 # Add node information if available in the model
                 if hasattr(env, 'node') and env.node:
                     env_data["node"] = env.node
-                
+
                 course_data["environments"].append(env_data)
             
             result.append(course_data)

@@ -8,6 +8,9 @@ export interface VM {
   status: VMStatus;
   type: VMType;
   node: string;
+  env_id?: number;  // Environment ID for console access
+  console_url?: string;  // Console URL path
+  ip_address?: string;  // VM IP address
   uptime?: number;
   cpu?: number;
   memory?: number;
