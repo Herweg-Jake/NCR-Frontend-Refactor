@@ -280,39 +280,62 @@ async def restart_vm(env_id: int, request: Request, db: Session = Depends(get_db
 
 @router.get("/console/{env_id}")
 async def get_console_config(env_id: int, request: Request, db: Session = Depends(get_db)):
-    """Get console configuration for VM/Container with dynamic proxy URL generation"""
+    """Get console configuration for VM/Container with dynamic proxy URL generation
+
+    Supports two modes:
+    1. Proxmox-managed VMs: Gets VNC ticket from Proxmox API
+    2. Standalone machines: Direct VNC connection using IP address (set node to 'standalone' or 'direct')
+    """
     user = await authenticate_user(request, db)
     env = await get_environment(env_id, user.id, db)
 
     try:
-        # Ensure we have a node
-        if not env.node:
-            env.node = find_vm_node(env.vmid, env.vm_type)
-            if env.node:
-                db.commit()
-            else:
-                raise HTTPException(status_code=404, detail="Could not locate VM on any node")
+        ticket = None
+        port = settings.VNC_BASE_PORT
+        is_standalone = False
 
-        # Get a VNC/Console ticket from Proxmox
-        node = proxmox_conn.api.nodes(env.node)
-        ticket_data = None
+        # Check if this is a standalone machine (not managed by Proxmox)
+        if env.node and env.node.lower() in ['standalone', 'direct', 'none']:
+            is_standalone = True
+            logger.info(f"Using standalone/direct VNC mode for environment {env_id}")
 
-        try:
-            if env.vm_type == "lxc":
-                # For LXC containers, use vncproxy
-                ticket_data = node.lxc(env.vmid).vncproxy.post()
-            else:
-                # For QEMU VMs, use vncproxy
-                ticket_data = node.qemu(env.vmid).vncproxy.post()
+        if not is_standalone:
+            # Proxmox-managed VM/Container
+            # Ensure we have a node
+            if not env.node:
+                env.node = find_vm_node(env.vmid, env.vm_type)
+                if env.node:
+                    db.commit()
+                else:
+                    logger.warning(f"Could not locate VM on Proxmox, falling back to standalone mode")
+                    is_standalone = True
 
-            ticket = ticket_data.get('ticket')
-            port = ticket_data.get('port')
+            if not is_standalone:
+                # Get a VNC/Console ticket from Proxmox
+                node = proxmox_conn.api.nodes(env.node)
+                ticket_data = None
 
-        except Exception as ticket_error:
-            logger.warning(f"Could not get VNC ticket: {ticket_error}")
-            # Continue without ticket - some setups might not need it
-            ticket = None
-            port = settings.VNC_BASE_PORT + env.vmid
+                try:
+                    if env.vm_type == "lxc":
+                        # For LXC containers, use vncproxy
+                        ticket_data = node.lxc(env.vmid).vncproxy.post()
+                    else:
+                        # For QEMU VMs, use vncproxy
+                        ticket_data = node.qemu(env.vmid).vncproxy.post()
+
+                    ticket = ticket_data.get('ticket')
+                    port = ticket_data.get('port')
+
+                except Exception as ticket_error:
+                    logger.warning(f"Could not get VNC ticket from Proxmox: {ticket_error}")
+                    logger.info(f"Falling back to standalone/direct VNC mode")
+                    is_standalone = True
+
+        # For standalone machines or fallback mode
+        if is_standalone:
+            # Use default VNC port
+            port = settings.VNC_BASE_PORT
+            ticket = None  # No Proxmox ticket needed
 
         # Generate console URL through proxy
         # Option 1: If using the proxy service, route through it
@@ -397,44 +420,73 @@ async def vnc_websocket_proxy(websocket: WebSocket, env_id: int, db: Session = D
             await websocket.close(code=1008, reason="Environment not found")
             return
 
-        # Ensure we have node info
-        if not env.node:
-            env.node = find_vm_node(env.vmid, env.vm_type)
-            if not env.node:
-                await websocket.close(code=1011, reason="VM node not found")
+        # Determine if this is a standalone machine or Proxmox-managed
+        is_standalone = env.node and env.node.lower() in ['standalone', 'direct', 'none']
+        vnc_target_url = None
+        ticket = None
+        port = settings.VNC_BASE_PORT
+
+        if is_standalone:
+            # Standalone machine - connect directly to VNC server
+            if not env.ip_address:
+                await websocket.close(code=1011, reason="Standalone VM must have IP address configured")
                 return
-            db.commit()
 
-        # Get VNC ticket and port from Proxmox
-        node = proxmox_conn.api.nodes(env.node)
+            vnc_target_url = f"ws://{env.ip_address}:{port}"
+            logger.info(f"Connecting to standalone VNC: {vnc_target_url}")
+
+        else:
+            # Proxmox-managed VM/Container
+            # Ensure we have node info
+            if not env.node:
+                env.node = find_vm_node(env.vmid, env.vm_type)
+                if not env.node:
+                    # Fallback to standalone mode if node not found
+                    if env.ip_address:
+                        logger.warning(f"VM node not found, falling back to direct VNC connection")
+                        vnc_target_url = f"ws://{env.ip_address}:{settings.VNC_BASE_PORT}"
+                        is_standalone = True
+                    else:
+                        await websocket.close(code=1011, reason="VM node not found and no IP address")
+                        return
+                else:
+                    db.commit()
+
+            if not is_standalone:
+                # Get VNC ticket and port from Proxmox
+                node = proxmox_conn.api.nodes(env.node)
+
+                try:
+                    if env.vm_type == "lxc":
+                        ticket_data = node.lxc(env.vmid).vncproxy.post()
+                    else:
+                        ticket_data = node.qemu(env.vmid).vncproxy.post()
+
+                    ticket = ticket_data.get('ticket')
+                    port = ticket_data.get('port')
+
+                    # Proxmox VNC websocket format: ws://proxmox_host:port/?vncticket=ticket
+                    vnc_target_url = f"ws://{settings.PVE_HOST}:{port}/?vncticket={ticket}"
+                    logger.info(f"Connecting to Proxmox VNC: {vnc_target_url}")
+
+                except Exception as e:
+                    logger.error(f"Failed to get VNC ticket from Proxmox: {e}")
+                    # Try fallback to direct connection
+                    if env.ip_address:
+                        logger.warning(f"Falling back to direct VNC connection")
+                        vnc_target_url = f"ws://{env.ip_address}:{settings.VNC_BASE_PORT}"
+                        is_standalone = True
+                    else:
+                        await websocket.close(code=1011, reason="Failed to connect to VM console")
+                        return
 
         try:
-            if env.vm_type == "lxc":
-                ticket_data = node.lxc(env.vmid).vncproxy.post()
-            else:
-                ticket_data = node.qemu(env.vmid).vncproxy.post()
-
-            ticket = ticket_data.get('ticket')
-            port = ticket_data.get('port')
-
-        except Exception as e:
-            logger.error(f"Failed to get VNC ticket: {e}")
-            await websocket.close(code=1011, reason="Failed to connect to VM console")
-            return
-
-        # Connect to Proxmox VNC WebSocket
-        # Proxmox VNC websocket format: ws://proxmox_host:port/?vncticket=ticket
-        proxmox_vnc_url = f"ws://{settings.PVE_HOST}:{port}/?vncticket={ticket}"
-
-        logger.info(f"Connecting to Proxmox VNC: {proxmox_vnc_url}")
-
-        try:
-            # Connect to the Proxmox VNC websocket
-            proxmox_ws = await websockets.connect(proxmox_vnc_url, ssl=None)
+            # Connect to the VNC websocket (either Proxmox or standalone)
+            proxmox_ws = await websockets.connect(vnc_target_url, ssl=None)
 
             # Create bidirectional proxy tasks
-            async def forward_to_proxmox():
-                """Forward messages from client to Proxmox"""
+            async def forward_to_vnc():
+                """Forward messages from client to VNC server"""
                 try:
                     while True:
                         data = await websocket.receive_bytes()
@@ -442,13 +494,13 @@ async def vnc_websocket_proxy(websocket: WebSocket, env_id: int, db: Session = D
                 except WebSocketDisconnect:
                     logger.info("Client disconnected")
                 except Exception as e:
-                    logger.error(f"Error forwarding to Proxmox: {e}")
+                    logger.error(f"Error forwarding to VNC server: {e}")
                 finally:
                     if proxmox_ws:
                         await proxmox_ws.close()
 
             async def forward_to_client():
-                """Forward messages from Proxmox to client"""
+                """Forward messages from VNC server to client"""
                 try:
                     async for message in proxmox_ws:
                         if isinstance(message, bytes):
@@ -465,7 +517,7 @@ async def vnc_websocket_proxy(websocket: WebSocket, env_id: int, db: Session = D
 
             # Run both forwarding tasks concurrently
             await asyncio.gather(
-                forward_to_proxmox(),
+                forward_to_vnc(),
                 forward_to_client(),
                 return_exceptions=True
             )
