@@ -20,9 +20,9 @@ ON CONFLICT DO NOTHING;
 -- Get the course ID (assuming it's the first or you can adjust)
 -- We'll use course_id = 1 for this example
 
--- Create/Update environment for the Kali machine
+-- Create/Update environment for the Kali machine (Proxmox-managed)
 -- Adjust the student_id based on your user
--- NOTE: Use 'standalone' as node to enable direct VNC connection mode
+-- IMPORTANT: Update vmid and node to match your Proxmox configuration
 INSERT INTO environments (
     student_id,
     course_id,
@@ -38,12 +38,12 @@ INSERT INTO environments (
 VALUES (
     1,  -- Change this to your test user's ID
     1,  -- Change this to your test course's ID
-    'Kali Test Machine',
+    'Kali Linux - Security Lab',
     'started',  -- Set as started since it should be running
-    'qemu',  -- or 'lxc' depending on your setup
+    'qemu',  -- Change to 'lxc' if it's a container
     '192.168.102.90',  -- Your Kali machine IP
-    100,  -- A test VM ID (can be any unique number)
-    'standalone',  -- IMPORTANT: Use 'standalone', 'direct', or 'none' for non-Proxmox machines
+    100,  -- IMPORTANT: Replace with actual VMID from Proxmox (check Proxmox web UI)
+    'pve',  -- IMPORTANT: Replace with actual Proxmox node name (e.g., 'pve', 'pve-node1')
     NOW(),
     NOW()
 )
@@ -51,6 +51,7 @@ ON CONFLICT (id) DO UPDATE SET
     ip_address = EXCLUDED.ip_address,
     status = EXCLUDED.status,
     node = EXCLUDED.node,
+    vmid = EXCLUDED.vmid,
     last_accessed = NOW();
 
 -- Verify the entry was created
