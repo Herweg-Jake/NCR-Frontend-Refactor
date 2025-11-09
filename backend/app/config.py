@@ -25,10 +25,18 @@ class Settings(BaseSettings):
     # Redis settings (new)
     REDIS_HOST: str = "localhost"
     REDIS_PORT: int = 6379
-    
+
     # Frontend URL
     FRONTEND_URL: str = "http://10.10.0.100:3000"
-    
+
+    # Proxy settings
+    PROXY_HOST: str = "proxy"  # Proxy service hostname
+    PROXY_PORT: int = 8001     # Proxy service port
+    PROXY_BASE_URL: str = None # Will be constructed from PROXY_HOST and PROXY_PORT
+
+    # VNC/Console settings
+    VNC_BASE_PORT: int = 5900  # Base port for VNC connections
+
     # Security
     SECRET_KEY: str  # For CSRF token signing
 
@@ -46,6 +54,14 @@ class Settings(BaseSettings):
         safe_password = quote_plus(password)
 
         return f"postgresql+psycopg2://{user}:{safe_password}@{host}:{port}/{db}"
+
+    @validator("PROXY_BASE_URL", pre=True)
+    def proxy_url(cls, v, values):
+        if v is not None:
+            return v
+        host = values.get("PROXY_HOST", "proxy")
+        port = values.get("PROXY_PORT", 8001)
+        return f"http://{host}:{port}"
     
     class Config:
         env_file = ".env"
