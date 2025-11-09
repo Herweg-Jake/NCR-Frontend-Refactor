@@ -53,13 +53,13 @@ export const VMCard: React.FC<VMCardProps> = ({
           <div className="flex items-center space-x-2">
             <Server className="h-4 w-4 text-gray-400" />
             <span className="text-sm text-gray-600">
-              Type: <span className="font-medium">{vm.type.toUpperCase()}</span>
+              Cores: <span className="font-medium">{vm.cpu_cores || 'N/A'}</span>
             </span>
           </div>
           <div className="flex items-center space-x-2">
             <Activity className="h-4 w-4 text-gray-400" />
             <span className="text-sm text-gray-600">
-              Node: <span className="font-medium">{vm.node}</span>
+              RAM: <span className="font-medium">{vm.memory_gb || 'N/A'}GB</span>
             </span>
           </div>
         </div>

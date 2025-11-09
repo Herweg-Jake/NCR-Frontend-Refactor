@@ -12,7 +12,7 @@ import { Lock, User, AlertCircle } from 'lucide-react';
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
   const { login, isAuthenticated, isLoading } = useAuth();
-  const { addNotification } = useNotification();
+  const { showNotification } = useNotification();
   const [credentials, setCredentials] = useState({ username: '', password: '' });
   const [error, setError] = useState<string | null>(null);
 
@@ -31,30 +31,20 @@ export const LoginPage: React.FC = () => {
     }
 
     try {
-      const response = await login(credentials);
-      
-      if (response.success) {
-        addNotification({
-          type: 'success',
-          title: 'Login successful',
-          message: `Welcome back, ${response.user.name}!`,
-        });
-        
-        // Navigate based on role
-        if (response.user.role === 'admin') {
-          navigate('/admin');
-        } else if (response.user.role === 'instructor') {
-          navigate('/instructor');
-        } else {
-          navigate('/dashboard');
-        }
-      }
+      await login(credentials);
+
+      // Login successful - user is redirected by AuthContext
+      showNotification({
+        type: 'success',
+        message: 'Login successful',
+        description: `Welcome back!`,
+      });
     } catch (err: any) {
       setError(err.message || 'Login failed. Please try again.');
-      addNotification({
+      showNotification({
         type: 'error',
-        title: 'Login failed',
-        message: err.message,
+        message: 'Login failed',
+        description: err.message,
       });
     }
   };
