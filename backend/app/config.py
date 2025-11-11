@@ -1,14 +1,18 @@
 from pydantic import SecretStr, validator
 from pydantic_settings import BaseSettings
+from typing import List, Union
 
 class Settings(BaseSettings):
+    # Application settings
+    ENVIRONMENT: str = "development"
+
     # Database settings
     DB_USER: str
     DB_PASSWORD: str
     DB_HOST: str
     DB_PORT: str
     DB_NAME: str
-    SQLALCHEMY_DATABASE_URI: str = None 
+    SQLALCHEMY_DATABASE_URI: str = None
 
     # Keycloak settings
     KEYCLOAK_URL: str
@@ -16,18 +20,22 @@ class Settings(BaseSettings):
     KEYCLOAK_CLIENT_ID: str
     KEYCLOAK_CLIENT_SECRET: str
     KEYCLOAK_REDIRECT_URI: str
-    
+
     # Proxmox settings
     PVE_HOST: str
     PVE_USER: str
     PVE_PASSWORD: SecretStr
-    
-    # Redis settings (new)
+    PVE_VERIFY_SSL: Union[bool, str] = False
+
+    # Redis settings
     REDIS_HOST: str = "localhost"
     REDIS_PORT: int = 6379
 
     # Frontend URL
     FRONTEND_URL: str = "http://10.10.0.100:3000"
+
+    # CORS origins
+    CORS_ORIGINS: Union[str, List[str]] = '["http://localhost:5173", "http://localhost:3000"]'
 
     # Proxy settings
     PROXY_HOST: str = "proxy"  # Proxy service hostname
@@ -62,9 +70,28 @@ class Settings(BaseSettings):
         host = values.get("PROXY_HOST", "proxy")
         port = values.get("PROXY_PORT", 8001)
         return f"http://{host}:{port}"
-    
+
+    @validator("CORS_ORIGINS", pre=True)
+    def parse_cors_origins(cls, v):
+        if isinstance(v, str):
+            import json
+            try:
+                return json.loads(v)
+            except json.JSONDecodeError:
+                # If it's a single URL, wrap it in a list
+                return [v]
+        return v
+
+    @validator("PVE_VERIFY_SSL", pre=True)
+    def parse_pve_verify_ssl(cls, v):
+        if isinstance(v, str):
+            return v.lower() in ('true', '1', 'yes')
+        return bool(v)
+
     class Config:
         env_file = ".env"
         env_file_encoding = "utf-8"
+        extra = "ignore"  # Ignore extra fields not defined in the model
+        case_sensitive = False  # Allow case-insensitive environment variables
 
 settings = Settings()
