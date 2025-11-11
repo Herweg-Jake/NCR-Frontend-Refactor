@@ -38,6 +38,6 @@ export default defineConfig({
     esbuildOptions: {
       target: 'esnext', // Support top-level await in dependencies
     },
-    include: ['@novnc/novnc'],
+    exclude: ['@novnc/novnc'], // Exclude noVNC from pre-bundling due to top-level await + CommonJS
   },
 });
