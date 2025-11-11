@@ -7,6 +7,9 @@ interface AuthContextType {
   user: User | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  isAdmin: boolean;
+  isInstructor: boolean;
+  isStudent: boolean;
   login: (username: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   checkAuth: () => Promise<void>;
@@ -153,20 +156,23 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
       // Real authentication
       const response = await authService.login(username, password);
-      
+
+      console.log('Login response:', response);
+
       // Store tokens
       localStorage.setItem('access_token', response.access_token);
       localStorage.setItem('refresh_token', response.refresh_token);
-      
-      // Get user data
-      const userData = await authService.getCurrentUser();
-      setUser(userData);
+
+      // Use user data from login response
+      setUser(response.user);
       setIsAuthenticated(true);
-      
+
+      console.log('User set:', response.user);
+
       // Navigate based on role
-      if (userData.role === 'admin') {
+      if (response.user.role === 'admin') {
         navigate('/admin');
-      } else if (userData.role === 'instructor') {
+      } else if (response.user.role === 'instructor') {
         navigate('/instructor');
       } else {
         navigate('/dashboard');
@@ -229,6 +235,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     user,
     isAuthenticated,
     isLoading,
+    isAdmin: user?.role === 'admin',
+    isInstructor: user?.role === 'instructor',
+    isStudent: user?.role === 'student',
     login,
     logout,
     checkAuth,
