@@ -3,7 +3,9 @@ import { User, LoginCredentials, AuthResponse } from '@/types/user';
 
 class AuthService {
   async login(credentials: LoginCredentials): Promise<AuthResponse> {
-    return apiClient.post<AuthResponse>('/auth/login', credentials);
+    // Use development login endpoint (doesn't require Keycloak)
+    // For production with Keycloak, change to '/auth/login'
+    return apiClient.post<AuthResponse>('/auth/login-dev', credentials);
   }
 
   async logout(): Promise<void> {
@@ -11,8 +13,7 @@ class AuthService {
   }
 
   async getCurrentUser(): Promise<User> {
-    const response = await apiClient.get<{ user: User }>('/auth/me');
-    return response.user;
+    return apiClient.get<User>('/auth/me');
   }
 
   async refreshToken(): Promise<void> {

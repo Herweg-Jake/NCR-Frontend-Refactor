@@ -1,0 +1,110 @@
+"""
+NCR Platform - Production Backend
+This is the real backend with database, Proxmox, and authentication integration
+"""
+
+from contextlib import asynccontextmanager
+from typing import AsyncGenerator
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+# Import all API routers
+from app.api.v1 import auth, auth_dev, vm, vm_operations, instructor_vm, admin, websocket
+from app.config import settings
+from app.database import engine, Base
+
+@asynccontextmanager
+async def lifespan(_application: FastAPI) -> AsyncGenerator:
+    # Startup
+    print("🚀 Starting NCR Backend (Production Mode)...")
+    print(f"   Database: {settings.SQLALCHEMY_DATABASE_URI.split('@')[1] if '@' in settings.SQLALCHEMY_DATABASE_URI else 'configured'}")
+    print(f"   Proxmox: {settings.PVE_HOST}")
+    print(f"   Redis: {settings.REDIS_HOST}:{settings.REDIS_PORT}")
+
+    # Create tables if they don't exist (optional, better to use alembic)
+    # Base.metadata.create_all(bind=engine)
+
+    yield
+
+    # Shutdown
+    print("🛑 Shutting down NCR Backend...")
+
+
+# Create FastAPI app
+app = FastAPI(
+    title="Nevada Cyber Range API",
+    description="API for managing virtual machines and lab environments",
+    version="1.0.0",
+    docs_url="/docs",
+    redoc_url="/redoc",
+    lifespan=lifespan,
+)
+
+# Configure CORS
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:3000",
+        "http://localhost:5173",
+        settings.FRONTEND_URL,
+        "*"  # Remove in production
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+# Health check endpoint
+@app.get("/health")
+async def healthcheck():
+    return {"status": "ok", "mode": "production"}
+
+
+# Include API routers
+# Auth endpoints
+app.include_router(auth.router, prefix="/api/v1/auth", tags=["Authentication"])
+app.include_router(auth_dev.router, prefix="/api/v1/auth", tags=["Authentication (Dev)"])
+
+# VM endpoints
+app.include_router(vm.router, prefix="/api/v1/vm", tags=["Virtual Machines"])
+app.include_router(vm_operations.router, prefix="/api/v1/vm", tags=["VM Operations"])
+
+# Instructor endpoints
+app.include_router(instructor_vm.router, prefix="/api/v1/instructor", tags=["Instructor"])
+
+# Admin endpoints
+app.include_router(admin.router, prefix="/api/v1/admin", tags=["Admin"])
+
+# WebSocket endpoint
+app.include_router(websocket.router, prefix="/api/v1", tags=["WebSocket"])
+
+
+# Root endpoint
+@app.get("/")
+async def root():
+    return {
+        "message": "Nevada Cyber Range API",
+        "version": "1.0.0",
+        "docs": "/docs",
+        "mode": "production",
+        "endpoints": {
+            "health": "/health",
+            "docs": "/docs",
+            "auth": "/api/v1/auth",
+            "vms": "/api/v1/vm",
+            "websocket": "/api/v1/ws"
+        }
+    }
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(
+        "app_main:app",
+        host="0.0.0.0",
+        port=8000,
+        reload=True,
+    )
