@@ -8,6 +8,17 @@ import jwt
 
 router = APIRouter()
 
+def map_status_to_frontend(status: EnvironmentStatus) -> str:
+    """Map backend EnvironmentStatus to frontend VMStatus"""
+    status_map = {
+        EnvironmentStatus.STARTED: "running",
+        EnvironmentStatus.STOPPED: "stopped",
+        EnvironmentStatus.UNDEFINED: "stopped",
+        EnvironmentStatus.DELETED: "stopped",
+        EnvironmentStatus.ERROR: "error"
+    }
+    return status_map.get(status, "stopped")
+
 @router.get("/user-vm")
 async def get_user_vm(request: Request, db: Session = Depends(get_db)):
     # Get token from cookie
@@ -58,7 +69,7 @@ async def get_user_vm(request: Request, db: Session = Depends(get_db)):
                 "id": environment.vmid,
                 "env_id": environment.id,
                 "name": environment.instance_name,
-                "status": environment.status,
+                "status": map_status_to_frontend(environment.status),
                 "console_url": console_url,
                 "vm_type": environment.vm_type,
                 "ip_address": environment.ip_address
@@ -127,7 +138,7 @@ async def get_user_environments(request: Request, db: Session = Depends(get_db))
                 env_data = {
                     "id": env.id,
                     "name": env.instance_name,
-                    "status": env.status,
+                    "status": map_status_to_frontend(env.status),
                     "vm_type": env.vm_type,
                     "ip_address": env.ip_address,
                     "vmid": env.vmid,
