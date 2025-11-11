@@ -7,8 +7,13 @@ echo "NCR Platform - Complete Fix"
 echo "========================================"
 echo ""
 
-PROJECT_ROOT="/home/user/NCR-Frontend-Refactor"
+# Get the directory where the script is located
+SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+PROJECT_ROOT="$SCRIPT_DIR"
 cd "$PROJECT_ROOT"
+
+echo "Project directory: $PROJECT_ROOT"
+echo ""
 
 # Step 1: Kill any running processes
 echo "Step 1: Stopping all existing services..."
@@ -58,7 +63,6 @@ fi
 # Step 5: Start backend with production file
 echo ""
 echo "Step 5: Starting production backend..."
-cd "$PROJECT_ROOT/backend"
 
 # Set environment variables
 export DB_USER=ncr_user
@@ -81,10 +85,14 @@ export PVE_PASSWORD=password
 export PROXY_HOST=localhost
 export PROXY_PORT=8001
 
+# Add backend directory to Python path and start
+cd "$PROJECT_ROOT/backend"
+export PYTHONPATH="$PROJECT_ROOT/backend:$PYTHONPATH"
+
 # Start backend in background
-nohup uvicorn app_main:app --host 0.0.0.0 --port 8000 --reload > ../backend.log 2>&1 &
+nohup python -m uvicorn app_main:app --host 0.0.0.0 --port 8000 --reload > "$PROJECT_ROOT/backend.log" 2>&1 &
 BACKEND_PID=$!
-echo $BACKEND_PID > ../backend.pid
+echo $BACKEND_PID > "$PROJECT_ROOT/backend.pid"
 
 sleep 3
 
@@ -92,7 +100,7 @@ sleep 3
 if ! curl -s http://localhost:8000/health > /dev/null 2>&1; then
     echo "❌ Backend failed to start"
     echo "Check backend.log for errors:"
-    tail -20 ../backend.log
+    tail -20 "$PROJECT_ROOT/backend.log"
     exit 1
 fi
 
@@ -102,7 +110,7 @@ if [ "$MODE" != "production" ]; then
     echo "❌ Backend is running in $MODE mode, not production!"
     echo "Killing backend and checking..."
     kill $BACKEND_PID
-    tail -20 ../backend.log
+    tail -20 "$PROJECT_ROOT/backend.log"
     exit 1
 fi
 
@@ -118,15 +126,15 @@ if [ ! -d "node_modules" ]; then
     npm install
 fi
 
-nohup npm run dev > ../frontend.log 2>&1 &
+nohup npm run dev > "$PROJECT_ROOT/frontend.log" 2>&1 &
 FRONTEND_PID=$!
-echo $FRONTEND_PID > ../frontend.pid
+echo $FRONTEND_PID > "$PROJECT_ROOT/frontend.pid"
 
 sleep 5
 
 if ! curl -s http://localhost:3000 > /dev/null 2>&1; then
     echo "❌ Frontend failed to start"
-    tail -20 ../frontend.log
+    tail -20 "$PROJECT_ROOT/frontend.log"
     exit 1
 fi
 
@@ -155,8 +163,8 @@ echo ""
 # Check database
 echo "Database Check:"
 if command -v psql >/dev/null 2>&1; then
-    USERS=$(psql -h localhost -U ncr_user -d ncr_db -t -c "SELECT COUNT(*) FROM users;" 2>/dev/null | tr -d ' ')
-    ENVS=$(psql -h localhost -U ncr_user -d ncr_db -t -c "SELECT COUNT(*) FROM environments;" 2>/dev/null | tr -d ' ')
+    USERS=$(PGPASSWORD=ncr_password psql -h localhost -U ncr_user -d ncr_db -t -c "SELECT COUNT(*) FROM users;" 2>/dev/null | tr -d ' ')
+    ENVS=$(PGPASSWORD=ncr_password psql -h localhost -U ncr_user -d ncr_db -t -c "SELECT COUNT(*) FROM environments;" 2>/dev/null | tr -d ' ')
     echo "  Users: $USERS"
     echo "  Environments: $ENVS"
 else
@@ -177,13 +185,15 @@ echo "  Backend:  $PROJECT_ROOT/backend.log"
 echo "  Frontend: $PROJECT_ROOT/frontend.log"
 echo ""
 echo "Test login:"
+echo "  URL: http://localhost:3000"
 echo "  Username: student"
 echo "  Password: student"
 echo ""
 echo "To stop services:"
 echo "  kill $BACKEND_PID $FRONTEND_PID"
+echo "  Or run: pkill -f uvicorn; pkill -f vite"
 echo ""
 echo "To view logs:"
-echo "  tail -f backend.log"
-echo "  tail -f frontend.log"
+echo "  tail -f $PROJECT_ROOT/backend.log"
+echo "  tail -f $PROJECT_ROOT/frontend.log"
 echo ""
