@@ -22,6 +22,17 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
+def map_status_to_frontend(status: EnvironmentStatus) -> str:
+    """Map backend EnvironmentStatus to frontend VMStatus"""
+    status_map = {
+        EnvironmentStatus.STARTED: "running",
+        EnvironmentStatus.STOPPED: "stopped",
+        EnvironmentStatus.UNDEFINED: "stopped",
+        EnvironmentStatus.DELETED: "stopped",
+        EnvironmentStatus.ERROR: "error"
+    }
+    return status_map.get(status, "stopped")
+
 # Proxmox connection with better error handling
 class ProxmoxConnection:
     def __init__(self):
@@ -105,7 +116,7 @@ async def start_vm(env_id: int, request: Request, db: Session = Depends(get_db))
     cached_status = RedisCache.get(cache_key)
     
     if cached_status and cached_status.get('status') == EnvironmentStatus.STARTED:
-        return {"status": EnvironmentStatus.STARTED, "message": "VM already running"}
+        return {"status": map_status_to_frontend(EnvironmentStatus.STARTED), "message": "VM already running"}
     
     try:
         # If node is not set, try to find it
@@ -117,7 +128,7 @@ async def start_vm(env_id: int, request: Request, db: Session = Depends(get_db))
                 logger.info(f"Found VM {env.vmid} on node {found_node}")
             else:
                 logger.error(f"VM {env.vmid} not found on any node")
-                return {"status": EnvironmentStatus.ERROR, "message": f"VM {env.vmid} not found on any Proxmox node"}
+                return {"status": map_status_to_frontend(EnvironmentStatus.ERROR), "message": f"VM {env.vmid} not found on any Proxmox node"}
         
         # Start the VM
         node = proxmox_conn.api.nodes(env.node)
@@ -145,13 +156,13 @@ async def start_vm(env_id: int, request: Request, db: Session = Depends(get_db))
             'action': 'start'
         })
         
-        return {"status": EnvironmentStatus.STARTED, "message": "VM started successfully"}
+        return {"status": map_status_to_frontend(EnvironmentStatus.STARTED), "message": "VM started successfully"}
         
     except Exception as e:
         db.rollback()
         # Try to reconnect on error
         proxmox_conn.reconnect()
-        return {"status": EnvironmentStatus.ERROR, "message": f"Failed to start VM: {e}"}
+        return {"status": map_status_to_frontend(EnvironmentStatus.ERROR), "message": f"Failed to start VM: {e}"}
 
 @router.post("/stop/{env_id}", dependencies=[Depends(verify_csrf_token)])
 async def stop_vm(env_id: int, request: Request, db: Session = Depends(get_db)):
@@ -164,7 +175,7 @@ async def stop_vm(env_id: int, request: Request, db: Session = Depends(get_db)):
     cached_status = RedisCache.get(cache_key)
     
     if cached_status and cached_status.get('status') == EnvironmentStatus.STOPPED:
-        return {"status": EnvironmentStatus.STOPPED, "message": "VM already stopped"}
+        return {"status": map_status_to_frontend(EnvironmentStatus.STOPPED), "message": "VM already stopped"}
     
     try:
         # If node is not set, try to find it
@@ -176,7 +187,7 @@ async def stop_vm(env_id: int, request: Request, db: Session = Depends(get_db)):
                 logger.info(f"Found VM {env.vmid} on node {found_node}")
             else:
                 logger.error(f"VM {env.vmid} not found on any node")
-                return {"status": EnvironmentStatus.ERROR, "message": f"VM {env.vmid} not found on any Proxmox node"}
+                return {"status": map_status_to_frontend(EnvironmentStatus.ERROR), "message": f"VM {env.vmid} not found on any Proxmox node"}
         
         # Stop the VM
         node = proxmox_conn.api.nodes(env.node)
@@ -203,12 +214,12 @@ async def stop_vm(env_id: int, request: Request, db: Session = Depends(get_db)):
             'action': 'stop'
         })
         
-        return {"status": EnvironmentStatus.STOPPED, "message": "VM stopped successfully"}
+        return {"status": map_status_to_frontend(EnvironmentStatus.STOPPED), "message": "VM stopped successfully"}
         
     except Exception as e:
         db.rollback()
         proxmox_conn.reconnect()
-        return {"status": EnvironmentStatus.ERROR, "message": f"Failed to stop VM: {e}"}
+        return {"status": map_status_to_frontend(EnvironmentStatus.ERROR), "message": f"Failed to stop VM: {e}"}
 
 @router.get("/status/{env_id}")
 async def get_vm_status_endpoint(env_id: int, request: Request, db: Session = Depends(get_db)):
@@ -224,19 +235,23 @@ async def get_vm_status_endpoint(env_id: int, request: Request, db: Session = De
         # If cache is less than 30 seconds old, return it
         last_check = datetime.fromisoformat(cached_status['last_check'])
         if (datetime.utcnow() - last_check).seconds < 30:
+            # Map cached status if it's an EnvironmentStatus enum
+            cached_status_value = cached_status['status']
+            if isinstance(cached_status_value, EnvironmentStatus):
+                cached_status_value = map_status_to_frontend(cached_status_value)
             return {
-                "status": cached_status['status'],
+                "status": cached_status_value,
                 "cached": True,
                 "vm_info": cached_status.get('vm_info', {}),
-                "message": f"VM status: {cached_status['status']}"
+                "message": f"VM status: {cached_status_value}"
             }
-    
+
     # Cache miss or stale - return database status
     # The background worker will update it soon
     return {
-        "status": env.status,
+        "status": map_status_to_frontend(env.status),
         "cached": False,
-        "message": f"VM status: {env.status}"
+        "message": f"VM status: {map_status_to_frontend(env.status)}"
     }
 
 @router.post("/restart/{env_id}", dependencies=[Depends(verify_csrf_token)])
@@ -271,12 +286,12 @@ async def restart_vm(env_id: int, request: Request, db: Session = Depends(get_db
             'action': 'restart'
         })
         
-        return {"status": EnvironmentStatus.STARTED, "message": "VM restarting"}
+        return {"status": map_status_to_frontend(EnvironmentStatus.STARTED), "message": "VM restarting"}
         
     except Exception as e:
         db.rollback()
         proxmox_conn.reconnect()
-        return {"status": EnvironmentStatus.ERROR, "message": f"Failed to restart VM: {e}"}
+        return {"status": map_status_to_frontend(EnvironmentStatus.ERROR), "message": f"Failed to restart VM: {e}"}
 
 @router.get("/console/{env_id}")
 async def get_console_config(env_id: int, request: Request, db: Session = Depends(get_db)):
