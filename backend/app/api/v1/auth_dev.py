@@ -120,7 +120,7 @@ async def login_dev(request: Request, response: Response, db: Session = Depends(
                 "username": db_user.username,
                 "email": db_user.email,
                 "name": f"{db_user.first_name} {db_user.last_name}",
-                "role": db_user.role
+                "role": db_user.role.value if hasattr(db_user.role, 'value') else str(db_user.role)
             }
         }
 
@@ -264,7 +264,7 @@ async def get_current_user(request: Request, db: Session = Depends(get_db)):
             "username": db_user.username,
             "email": db_user.email,
             "name": f"{db_user.first_name} {db_user.last_name}",
-            "role": db_user.role
+            "role": db_user.role.value if hasattr(db_user.role, 'value') else str(db_user.role)
         }
 
     except jwt.ExpiredSignatureError:
