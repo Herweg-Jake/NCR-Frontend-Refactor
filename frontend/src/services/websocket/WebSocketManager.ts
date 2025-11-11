@@ -130,56 +130,38 @@ class WebSocketManager {
   private handleOpen(): void {
     this.log('WebSocket connected');
     this.reconnectAttempts = 0;
-    
-    // Send authentication message if token exists
-    const token = localStorage.getItem('access_token');
-    if (token) {
-      this.send({
-        type: 'auth',
-        data: { token },
-      });
-    } else {
-      this.isAuthenticated = true;
-      this.notifyConnectionHandlers(true);
-      this.startHeartbeat();
-      this.flushMessageQueue();
-    }
+
+    // Backend already authenticates via token in query param
+    // No need to send additional auth message
+    this.isAuthenticated = true;
+    this.notifyConnectionHandlers(true);
+    this.startHeartbeat();
+    this.flushMessageQueue();
   }
 
   private handleMessage(event: MessageEvent): void {
     try {
       const message: WSMessage = JSON.parse(event.data);
-      
+
       this.log('Received message:', message);
-      
-      // Handle authentication response
-      if (message.type === 'auth_success') {
-        this.isAuthenticated = true;
-        this.notifyConnectionHandlers(true);
-        this.startHeartbeat();
-        this.flushMessageQueue();
-        return;
-      }
-      
-      if (message.type === 'auth_error') {
-        this.logError('Authentication failed:', message.data);
-        this.isAuthenticated = false;
-        this.disconnect();
-        return;
-      }
-      
+
       // Handle ping/pong for heartbeat
       if (message.type === 'ping') {
         this.send({ type: 'pong' });
         return;
       }
-      
+
+      if (message.type === 'pong') {
+        // Heartbeat response received
+        return;
+      }
+
       // Handle error messages
       if (message.type === 'error') {
         this.logError('WebSocket error message:', message.data);
         this.notifyErrorHandlers(new Error(message.data?.message || 'WebSocket error'));
       }
-      
+
       // Notify topic-specific handlers
       if (this.messageHandlers.has(message.type)) {
         this.messageHandlers.get(message.type)?.forEach(handler => {
@@ -190,7 +172,7 @@ class WebSocketManager {
           }
         });
       }
-      
+
       // Notify global handlers
       this.globalHandlers.forEach(handler => {
         try {
