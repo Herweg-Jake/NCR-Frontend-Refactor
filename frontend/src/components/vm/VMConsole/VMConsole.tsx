@@ -62,9 +62,17 @@ export const VMConsole: React.FC<VMConsoleProps> = ({ vm, onClose, className = '
       const envId = vm.env_id ? vm.env_id.toString() : vm.id;
       const config = await vmService.getConsoleConfig(envId);
 
+      // Add CommonJS shim for noVNC
+      if (typeof (window as any).exports === 'undefined') {
+        (window as any).exports = {};
+      }
+      if (typeof (window as any).module === 'undefined') {
+        (window as any).module = { exports: (window as any).exports };
+      }
+
       // Dynamically import RFB from noVNC
       const RFBModule = await import('@novnc/novnc/lib/rfb.js');
-      const RFB = RFBModule.default;
+      const RFB = RFBModule.default || RFBModule;
 
       if (!canvasRef.current) {
         throw new Error('Canvas container not ready');

@@ -29,11 +29,15 @@ export default defineConfig({
     outDir: 'dist',
     sourcemap: true,
     target: 'esnext', // Support top-level await
+    commonjsOptions: {
+      include: [/node_modules/],
+      transformMixedEsModules: true,
+    },
   },
   optimizeDeps: {
     esbuildOptions: {
       target: 'esnext', // Support top-level await in dependencies
     },
-    exclude: ['@novnc/novnc'], // Don't pre-bundle noVNC
+    include: ['@novnc/novnc'],
   },
 });
