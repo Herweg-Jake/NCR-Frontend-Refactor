@@ -7,10 +7,16 @@ from fastapi import APIRouter, HTTPException, status, Response, Request, Depends
 from sqlalchemy.orm import Session
 from datetime import datetime, timedelta
 import jwt
+import logging
+import traceback
 from app.database import get_db
 from app.database.models import User
 from app.config import settings
 from app.core.csrf import csrf_protection
+
+# Configure logging
+logging.basicConfig(level=logging.DEBUG)
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -27,9 +33,11 @@ async def login_dev(request: Request, response: Response, db: Session = Depends(
     For production, use /login endpoint with Keycloak
     """
     try:
+        logger.info("=== Login attempt started ===")
         user_data = await request.json()
         username = user_data.get("username")
         password = user_data.get("password")
+        logger.info(f"Login attempt for username: {username}")
 
         if not username or not password:
             raise HTTPException(
@@ -38,7 +46,9 @@ async def login_dev(request: Request, response: Response, db: Session = Depends(
             )
 
         # Check user in database
+        logger.debug("Querying database for user...")
         db_user = db.query(User).filter(User.username == username).first()
+        logger.debug(f"User found: {db_user is not None}")
 
         if not db_user:
             raise HTTPException(
@@ -48,13 +58,21 @@ async def login_dev(request: Request, response: Response, db: Session = Depends(
 
         # For dev mode, check if password matches username (simple check)
         # In production, this would verify against Keycloak
+        logger.debug("Checking password...")
         if password != db_user.password:  # Simple comparison for dev
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid username or password",
             )
+        logger.debug("Password check passed")
+
+        # Log user role information for debugging
+        logger.debug(f"User role type: {type(db_user.role)}")
+        logger.debug(f"User role value: {db_user.role}")
+        logger.debug(f"User role repr: {repr(db_user.role)}")
 
         # Create JWT token
+        logger.debug("Creating JWT token...")
         exp = datetime.utcnow() + timedelta(days=7)
         token_data = {
             "sub": str(db_user.id),
@@ -65,11 +83,13 @@ async def login_dev(request: Request, response: Response, db: Session = Depends(
         }
 
         access_token = jwt.encode(token_data, SECRET_KEY, algorithm=ALGORITHM)
+        logger.debug("JWT token created successfully")
 
         max_age = 7 * 24 * 60 * 60  # 7 days
         expires = exp.strftime("%a, %d %b %Y %H:%M:%S GMT")
 
         # Set HttpOnly cookie for secure session
+        logger.debug("Setting cookies...")
         response.set_cookie(
             key="access_token",
             value=access_token,
@@ -92,11 +112,13 @@ async def login_dev(request: Request, response: Response, db: Session = Depends(
         )
 
         # Set CSRF tokens
-        csrf_token = csrf_protection.generate_csrf_token()
+        logger.debug("Generating CSRF token...")
+        csrf_cookie_value, csrf_header_value = csrf_protection.generate_token()
+        logger.debug(f"CSRF tokens generated - cookie: {csrf_cookie_value[:20]}..., header: {csrf_header_value[:20]}...")
 
         response.set_cookie(
             key="ncr-csrf-token-cookie",
-            value=csrf_token,
+            value=csrf_cookie_value,
             httponly=True,
             secure=False,
             samesite="lax",
@@ -105,14 +127,30 @@ async def login_dev(request: Request, response: Response, db: Session = Depends(
 
         response.set_cookie(
             key="ncr-csrf-token",
-            value=csrf_token,
+            value=csrf_header_value,
             httponly=False,
             secure=False,
             samesite="lax",
             max_age=max_age
         )
 
-        return {
+        # Prepare response data
+        logger.debug("Preparing response...")
+
+        # Handle role serialization carefully
+        try:
+            if hasattr(db_user.role, 'value'):
+                role_value = db_user.role.value
+                logger.debug(f"Role has .value attribute: {role_value}")
+            else:
+                role_value = str(db_user.role)
+                logger.debug(f"Role converted to string: {role_value}")
+        except Exception as role_err:
+            logger.error(f"Error processing role: {role_err}")
+            logger.error(traceback.format_exc())
+            role_value = "student"  # fallback
+
+        response_data = {
             "message": "Login successful",
             "access_token": access_token,
             "refresh_token": access_token,  # For dev, use same token
@@ -120,13 +158,21 @@ async def login_dev(request: Request, response: Response, db: Session = Depends(
                 "username": db_user.username,
                 "email": db_user.email,
                 "name": f"{db_user.first_name} {db_user.last_name}",
-                "role": db_user.role.value if hasattr(db_user.role, 'value') else str(db_user.role)
+                "role": role_value
             }
         }
 
-    except HTTPException:
+        logger.info(f"Login successful for user: {username}")
+        logger.debug(f"Response data: {response_data}")
+        return response_data
+
+    except HTTPException as http_exc:
+        logger.warning(f"HTTP Exception during login: {http_exc.detail}")
         raise
     except Exception as e:
+        logger.error(f"UNEXPECTED ERROR during login: {str(e)}")
+        logger.error(f"Error type: {type(e).__name__}")
+        logger.error(f"Full traceback:\n{traceback.format_exc()}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Login failed: {str(e)}"
