@@ -3,18 +3,20 @@ import { VM } from '@/types/vm';
 import { vmService } from '@/services/api/vm';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner/LoadingSpinner';
 import { Button } from '@/components/common/Button/Button';
-import { 
-  X, 
-  Maximize2, 
-  Minimize2, 
-  RotateCw, 
-  Copy, 
-  Clipboard, 
+import {
+  X,
+  Maximize2,
+  Minimize2,
+  RotateCw,
+  Copy,
+  Clipboard,
   Monitor,
   Keyboard,
   Settings
 } from 'lucide-react';
 import { useNotification } from '@/hooks/useNotification';
+// @ts-ignore - noVNC is CommonJS
+import RFB from '@novnc/novnc/lib/rfb.js';
 
 interface VMConsoleProps {
   vm: VM;
@@ -61,18 +63,6 @@ export const VMConsole: React.FC<VMConsoleProps> = ({ vm, onClose, className = '
       // Use env_id if available, otherwise fall back to vm.id
       const envId = vm.env_id ? vm.env_id.toString() : vm.id;
       const config = await vmService.getConsoleConfig(envId);
-
-      // Add CommonJS shim for noVNC
-      if (typeof (window as any).exports === 'undefined') {
-        (window as any).exports = {};
-      }
-      if (typeof (window as any).module === 'undefined') {
-        (window as any).module = { exports: (window as any).exports };
-      }
-
-      // Dynamically import RFB from noVNC
-      const RFBModule = await import('@novnc/novnc/lib/rfb.js');
-      const RFB = RFBModule.default || RFBModule;
 
       if (!canvasRef.current) {
         throw new Error('Canvas container not ready');
