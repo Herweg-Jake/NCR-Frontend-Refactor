@@ -27,7 +27,7 @@ class User(Base):
     first_name = Column(String, nullable=False)
     last_name = Column(String, nullable=False)
     email = Column(String, unique=True, nullable=False)
-    role = Column(Enum(UserRole, native_enum=False, length=20), nullable=False)
+    role = Column(Enum(UserRole, native_enum=False, length=20, values_callable=lambda x: [e.value for e in x]), nullable=False)
     created_date = Column(DateTime, default=func.now())
     is_active = Column(Boolean, default=True)
     
@@ -67,9 +67,9 @@ class Environment(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     student_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-    course_id = Column(Integer, ForeignKey("courses.id"), nullable=False) 
+    course_id = Column(Integer, ForeignKey("courses.id"), nullable=False)
     instance_name = Column(String, nullable=False)
-    status = Column(Enum(EnvironmentStatus, native_enum=False, length=20), default=EnvironmentStatus.UNDEFINED, nullable=False)
+    status = Column(Enum(EnvironmentStatus, native_enum=False, length=20, values_callable=lambda x: [e.value for e in x]), default=EnvironmentStatus.UNDEFINED, nullable=False)
     vm_type = Column(String, nullable=False)  # can be a container or VM
     ip_address = Column(String)
     vmid = Column(Integer, nullable=False)
