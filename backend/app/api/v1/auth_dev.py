@@ -140,10 +140,10 @@ async def login_dev(request: Request, response: Response, db: Session = Depends(
         # Handle role serialization carefully
         try:
             if hasattr(db_user.role, 'value'):
-                role_value = db_user.role.value
+                role_value = db_user.role.value.lower()  # Convert to lowercase for frontend
                 logger.debug(f"Role has .value attribute: {role_value}")
             else:
-                role_value = str(db_user.role)
+                role_value = str(db_user.role).lower()
                 logger.debug(f"Role converted to string: {role_value}")
         except Exception as role_err:
             logger.error(f"Error processing role: {role_err}")
@@ -306,11 +306,14 @@ async def get_current_user(request: Request, db: Session = Depends(get_db)):
                 detail="User not found"
             )
 
+        # Convert role to lowercase for frontend consistency
+        role_value = db_user.role.value.lower() if hasattr(db_user.role, 'value') else str(db_user.role).lower()
+
         return {
             "username": db_user.username,
             "email": db_user.email,
             "name": f"{db_user.first_name} {db_user.last_name}",
-            "role": db_user.role.value if hasattr(db_user.role, 'value') else str(db_user.role)
+            "role": role_value
         }
 
     except jwt.ExpiredSignatureError:

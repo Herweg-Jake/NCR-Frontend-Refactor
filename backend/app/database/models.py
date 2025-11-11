@@ -7,16 +7,18 @@ from datetime import datetime
 Base = declarative_base()
 
 class UserRole(str, enum.Enum):
-    STUDENT = "student"
-    ADMIN = "admin"
-    INSTRUCTOR = "instructor"
+    """User role enum - values must match database exactly"""
+    STUDENT = "STUDENT"
+    ADMIN = "ADMIN"
+    INSTRUCTOR = "INSTRUCTOR"
 
 class EnvironmentStatus(str, enum.Enum):
-    UNDEFINED = "undefined"
-    STARTED = "started"
-    STOPPED = "stopped"
-    DELETED = "deleted"
-    ERROR = "error"
+    """Environment status enum - values must match database exactly"""
+    UNDEFINED = "UNDEFINED"
+    STARTED = "STARTED"
+    STOPPED = "STOPPED"
+    DELETED = "DELETED"
+    ERROR = "ERROR"
 
 class User(Base):
     __tablename__ = "users"
@@ -67,7 +69,7 @@ class Environment(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     student_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-    course_id = Column(Integer, ForeignKey("courses.id"), nullable=False) 
+    course_id = Column(Integer, ForeignKey("courses.id"), nullable=False)
     instance_name = Column(String, nullable=False)
     status = Column(Enum(EnvironmentStatus, native_enum=False, length=20), default=EnvironmentStatus.UNDEFINED, nullable=False)
     vm_type = Column(String, nullable=False)  # can be a container or VM
