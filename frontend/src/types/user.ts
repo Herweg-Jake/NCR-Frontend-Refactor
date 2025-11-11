@@ -1,5 +1,5 @@
 export interface User {
-  id: string;
+  id?: string;
   username: string;
   email: string;
   name: string;
@@ -12,7 +12,8 @@ export interface LoginCredentials {
 }
 
 export interface AuthResponse {
-  success: boolean;
+  message: string;
+  access_token: string;
+  refresh_token: string;
   user: User;
-  token?: string;
 }
