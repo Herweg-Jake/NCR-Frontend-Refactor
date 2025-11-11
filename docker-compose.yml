@@ -63,11 +63,7 @@ services:
       KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-ncr-client}
       KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:-secret}
       KEYCLOAK_REDIRECT_URI: ${KEYCLOAK_REDIRECT_URI:-http://localhost:3000/auth/callback}
-      # Proxmox settings - loaded from .env file
-      PVE_HOST: ${PVE_HOST}
-      PVE_USER: ${PVE_USER}
-      PVE_PASSWORD: ${PVE_PASSWORD}
-      PVE_VERIFY_SSL: ${PVE_VERIFY_SSL:-false}
+      # Proxmox settings will be loaded from backend/.env via env_file
       # Proxy settings
       PROXY_HOST: proxy
       PROXY_PORT: 8001
