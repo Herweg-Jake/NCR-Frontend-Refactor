@@ -38,6 +38,6 @@ export default defineConfig({
     esbuildOptions: {
       target: 'esnext', // Support top-level await in dependencies
     },
-    // Don't pre-bundle noVNC, let Vite handle it at build time
+    exclude: ['@novnc/novnc'], // Exclude noVNC from pre-bundling due to top-level await + CommonJS
   },
 });
