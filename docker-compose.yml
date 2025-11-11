@@ -43,6 +43,8 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     container_name: ncr-backend
+    env_file:
+      - .env
     ports:
       - "8000:8000"
     environment:
@@ -61,11 +63,11 @@ services:
       KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-ncr-client}
       KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:-secret}
       KEYCLOAK_REDIRECT_URI: ${KEYCLOAK_REDIRECT_URI:-http://localhost:3000/auth/callback}
-      # Proxmox settings (add your actual values)
-      PVE_HOST: ${PVE_HOST:-10.10.0.1}
-      PVE_USER: ${PVE_USER:-root@pam}
-      PVE_PASSWORD: ${PVE_PASSWORD:-password}
-      PVE_VERIFY_SSL: false
+      # Proxmox settings - loaded from .env file
+      PVE_HOST: ${PVE_HOST}
+      PVE_USER: ${PVE_USER}
+      PVE_PASSWORD: ${PVE_PASSWORD}
+      PVE_VERIFY_SSL: ${PVE_VERIFY_SSL:-false}
       # Proxy settings
       PROXY_HOST: proxy
       PROXY_PORT: 8001
