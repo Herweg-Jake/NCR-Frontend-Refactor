@@ -7,16 +7,18 @@ from datetime import datetime
 Base = declarative_base()
 
 class UserRole(str, enum.Enum):
-    STUDENT = "student"
-    ADMIN = "admin"
-    INSTRUCTOR = "instructor"
+    """User role enum - values must match database exactly"""
+    STUDENT = "STUDENT"
+    ADMIN = "ADMIN"
+    INSTRUCTOR = "INSTRUCTOR"
 
 class EnvironmentStatus(str, enum.Enum):
-    UNDEFINED = "undefined"
-    STARTED = "started"
-    STOPPED = "stopped"
-    DELETED = "deleted"
-    ERROR = "error"
+    """Environment status enum - values must match database exactly"""
+    UNDEFINED = "UNDEFINED"
+    STARTED = "STARTED"
+    STOPPED = "STOPPED"
+    DELETED = "DELETED"
+    ERROR = "ERROR"
 
 class User(Base):
     __tablename__ = "users"
@@ -27,7 +29,7 @@ class User(Base):
     first_name = Column(String, nullable=False)
     last_name = Column(String, nullable=False)
     email = Column(String, unique=True, nullable=False)
-    role = Column(Enum(UserRole, native_enum=False, length=20, values_callable=lambda x: [e.value for e in x]), nullable=False)
+    role = Column(Enum(UserRole, native_enum=False, length=20), nullable=False)
     created_date = Column(DateTime, default=func.now())
     is_active = Column(Boolean, default=True)
     
@@ -69,7 +71,7 @@ class Environment(Base):
     student_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     course_id = Column(Integer, ForeignKey("courses.id"), nullable=False)
     instance_name = Column(String, nullable=False)
-    status = Column(Enum(EnvironmentStatus, native_enum=False, length=20, values_callable=lambda x: [e.value for e in x]), default=EnvironmentStatus.UNDEFINED, nullable=False)
+    status = Column(Enum(EnvironmentStatus, native_enum=False, length=20), default=EnvironmentStatus.UNDEFINED, nullable=False)
     vm_type = Column(String, nullable=False)  # can be a container or VM
     ip_address = Column(String)
     vmid = Column(Integer, nullable=False)
