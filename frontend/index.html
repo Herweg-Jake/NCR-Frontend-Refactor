@@ -5,6 +5,22 @@
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Nevada Cyber Range</title>
+    <!-- CommonJS shim for noVNC -->
+    <script>
+      // Add CommonJS globals for noVNC compatibility
+      if (typeof window.exports === 'undefined') {
+        window.exports = {};
+      }
+      if (typeof window.module === 'undefined') {
+        window.module = { exports: window.exports };
+      }
+      if (typeof window.require === 'undefined') {
+        window.require = function(path) {
+          console.warn('CommonJS require called for:', path);
+          return window.exports;
+        };
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
