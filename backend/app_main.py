@@ -10,7 +10,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 # Import all API routers
-from app.api.v1 import auth, auth_dev, vm, vm_operations, instructor_vm, admin, websocket
+from app.api.v1 import auth, auth_dev, vm, vm_operations, instructor_vm, admin, websocket, ssh_websocket
 from app.config import settings
 from app.database import engine, Base
 
@@ -77,8 +77,9 @@ app.include_router(instructor_vm.router, prefix="/api/v1/instructor", tags=["Ins
 # Admin endpoints
 app.include_router(admin.router, prefix="/api/v1/admin", tags=["Admin"])
 
-# WebSocket endpoint
+# WebSocket endpoints
 app.include_router(websocket.router, prefix="/api/v1", tags=["WebSocket"])
+app.include_router(ssh_websocket.router, prefix="/api/v1", tags=["SSH WebSocket"])
 
 
 # Root endpoint

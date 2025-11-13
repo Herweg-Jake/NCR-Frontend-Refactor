@@ -197,4 +197,6 @@ if __name__ == "__main__":
     create_test_course()
 
     logger.info("\n✅ Database seeding completed!")
-    logger.info("\nYou can now login with the test accounts at http://localhost:5173/login")
+    logger.info("\nYou can now login with the test accounts.")
+    logger.info("Frontend URL: Check your npm run dev output for the actual port")
+    logger.info("  (Usually http://localhost:3000 or http://localhost:5173)")
