@@ -41,15 +41,16 @@ class APIClient {
   }
 
   private getCsrfToken(): string | null {
-    // Try to get CSRF token from cookie
+    // Read the csrf_token cookie (NOT csrf_cookie which is HttpOnly)
+    // The backend sets two cookies:
+    // - csrf_cookie (HttpOnly) - not readable by JavaScript
+    // - csrf_token (readable) - this is what we need
     const cookies = document.cookie.split(';');
     for (const cookie of cookies) {
       const [name, value] = cookie.trim().split('=');
-      if (name === 'csrf_cookie') {
-        // Extract just the token part (first part before colon)
-        const decodedValue = decodeURIComponent(value);
-        const tokenPart = decodedValue.split(':')[0];
-        return tokenPart;
+      if (name === 'csrf_token') {
+        // The csrf_token cookie contains just the token value, no parsing needed
+        return decodeURIComponent(value);
       }
     }
     return null;
@@ -70,6 +71,9 @@ class APIClient {
           const csrfToken = this.getCsrfToken();
           if (csrfToken && config.headers) {
             config.headers['X-CSRF-Token'] = csrfToken;
+          } else if (import.meta.env.DEV) {
+            console.warn('[API] CSRF token not found for', config.method?.toUpperCase(), config.url);
+            console.warn('[API] Available cookies:', document.cookie);
           }
         }
 
