@@ -11,16 +11,19 @@ export interface VM {
   env_id?: number;  // Environment ID for console access
   console_url?: string;  // Console URL path
   ip_address?: string;  // VM IP address
-  uptime?: number;
-  cpu?: number;
-  memory?: number;
-  maxmem?: number;
+  uptime?: number;  // Uptime in seconds
+  cpu?: number;  // CPU usage (0-1)
+  cpu_cores?: number;  // Number of CPU cores
+  memory?: number;  // Current memory in bytes
+  memory_gb?: number;  // Total memory in GB
+  maxmem?: number;  // Max memory in bytes
   disk?: number;
   maxdisk?: number;
   netin?: number;
   netout?: number;
   template?: string;
-  vm_type?: VMType
+  vm_type?: VMType;
+  last_accessed?: string;  // ISO timestamp
 }
 
 export interface VMEnvironment {
