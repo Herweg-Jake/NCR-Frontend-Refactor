@@ -78,6 +78,14 @@ class Environment(Base):
     node = Column(String, nullable=True) # to store what node the vm is on
     created_date = Column(DateTime, default=func.now())
     last_accessed = Column(DateTime, default=func.now())
-    
+
+    # Console connection configuration for multi-protocol support (SSH, VNC, RDP)
+    connection_type = Column(String(20), default='vnc')  # ssh, vnc, rdp
+    ssh_port = Column(Integer, default=22)
+    ssh_username = Column(String(100))
+    ssh_password = Column(String(255))
+    rdp_port = Column(Integer, default=3389)
+    vnc_port = Column(Integer, default=5900)
+
     student = relationship("User", back_populates="environments")
     course = relationship("Course", back_populates="environments")

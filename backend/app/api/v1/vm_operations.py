@@ -295,14 +295,59 @@ async def restart_vm(env_id: int, request: Request, db: Session = Depends(get_db
 
 @router.get("/console/{env_id}")
 async def get_console_config(env_id: int, request: Request, db: Session = Depends(get_db)):
-    """Get console configuration for VM/Container with dynamic proxy URL generation
+    """Get console configuration for VM/Container with multi-protocol support
 
-    Supports two modes:
-    1. Proxmox-managed VMs: Gets VNC ticket from Proxmox API
-    2. Standalone machines: Direct VNC connection using IP address (set node to 'standalone' or 'direct')
+    Supports multiple connection types:
+    1. SSH - For LXC containers and SSH-enabled VMs
+    2. VNC - For QEMU VMs with graphical interface
+    3. RDP - For Windows VMs (future)
+
+    Returns connection configuration based on the environment's connection_type field
     """
     user = await authenticate_user(request, db)
     env = await get_environment(env_id, user.id, db)
+
+    # Get connection type (default to vnc for backward compatibility)
+    connection_type = getattr(env, 'connection_type', 'vnc') or 'vnc'
+
+    # Handle SSH connections
+    if connection_type == 'ssh':
+        # Build SSH WebSocket URL
+        ws_protocol = "wss" if request.url.scheme == "https" else "ws"
+        ws_host = request.url.hostname
+        ws_port = request.url.port or (443 if request.url.scheme == "https" else 80)
+
+        if ws_port in [80, 443]:
+            ws_url = f"{ws_protocol}://{ws_host}/api/v1/vm/ssh/{env_id}"
+        else:
+            ws_url = f"{ws_protocol}://{ws_host}:{ws_port}/api/v1/vm/ssh/{env_id}"
+
+        # Update last accessed
+        env.last_accessed = func.now()
+        db.commit()
+
+        return {
+            "connection_type": "ssh",
+            "wsUrl": ws_url,
+            "ssh_username": env.ssh_username or 'root',
+            "ssh_port": env.ssh_port or 22,
+            "ip_address": env.ip_address,
+            "instance_name": env.instance_name
+        }
+
+    # Handle RDP connections (future implementation)
+    if connection_type == 'rdp':
+        # RDP would use a different protocol/proxy
+        # For now, return placeholder
+        return {
+            "connection_type": "rdp",
+            "message": "RDP support coming soon",
+            "rdp_port": env.rdp_port or 3389,
+            "ip_address": env.ip_address
+        }
+
+    # Default to VNC for backward compatibility
+    # (Original VNC code continues below)
 
     try:
         ticket = None
@@ -379,6 +424,7 @@ async def get_console_config(env_id: int, request: Request, db: Session = Depend
         db.commit()
 
         return {
+            "connection_type": "vnc",
             "ticket": ticket,
             "wsUrl": ws_url,
             "port": port,
