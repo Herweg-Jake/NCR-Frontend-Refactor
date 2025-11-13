@@ -208,8 +208,10 @@ async def ssh_websocket_endpoint(
     """
     await websocket.accept()
 
+    env = None
     try:
-        # Get environment from database
+        # Get environment from database and immediately close the session
+        # IMPORTANT: Don't hold the DB connection during long-running SSH session
         env = db.query(Environment).filter(Environment.id == env_id).first()
 
         if not env:
@@ -218,6 +220,7 @@ async def ssh_websocket_endpoint(
                 'message': 'Environment not found'
             }))
             await websocket.close()
+            db.close()  # Close DB connection before returning
             return
 
         # Check if environment has SSH configuration
@@ -227,6 +230,7 @@ async def ssh_websocket_endpoint(
                 'message': 'No IP address configured for this environment'
             }))
             await websocket.close()
+            db.close()  # Close DB connection before returning
             return
 
         if not env.ssh_username:
@@ -235,10 +239,26 @@ async def ssh_websocket_endpoint(
                 'message': 'No SSH username configured for this environment'
             }))
             await websocket.close()
+            db.close()  # Close DB connection before returning
             return
 
-        # Create and start SSH proxy
-        proxy = SSHWebSocketProxy(websocket, env)
+        # Extract environment details we need (before closing DB session)
+        # This ensures we don't access lazy-loaded relationships after closing
+        env_data = Environment(
+            id=env.id,
+            instance_name=env.instance_name,
+            ip_address=env.ip_address,
+            ssh_port=env.ssh_port,
+            ssh_username=env.ssh_username,
+            ssh_password=env.ssh_password
+        )
+
+        # Close the database session immediately - don't hold it during SSH session
+        db.close()
+        logger.info(f"Database session closed for environment {env_id}")
+
+        # Create and start SSH proxy with the extracted data
+        proxy = SSHWebSocketProxy(websocket, env_data)
         await proxy.start()
 
     except WebSocketDisconnect:
@@ -253,6 +273,12 @@ async def ssh_websocket_endpoint(
         except:
             pass
     finally:
+        # Ensure database connection is always closed
+        try:
+            db.close()
+        except:
+            pass
+
         try:
             await websocket.close()
         except:
