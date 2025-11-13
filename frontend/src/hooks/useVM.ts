@@ -8,7 +8,7 @@ export const useVM = (vmId?: string) => {
   const [vm, setVM] = useState<VM | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { addNotification } = useNotification();
+  const { showNotification } = useNotification();
 
   const fetchVM = useCallback(async () => {
     if (!vmId) return;
@@ -20,15 +20,15 @@ export const useVM = (vmId?: string) => {
       setVM(vmData);
     } catch (err: any) {
       setError(err.message);
-      addNotification({
+      showNotification({
         type: 'error',
-        title: 'Failed to fetch VM',
-        message: err.message,
+        message: 'Failed to fetch VM',
+        description: err.message,
       });
     } finally {
       setIsLoading(false);
     }
-  }, [vmId, addNotification]);
+  }, [vmId, showNotification]);
 
   const startVM = useCallback(async () => {
     if (!vmId) return;
@@ -36,21 +36,21 @@ export const useVM = (vmId?: string) => {
     try {
       setIsLoading(true);
       await vmService.startVM(vmId);
-      addNotification({
+      showNotification({
         type: 'success',
-        title: 'VM Starting',
-        message: 'Virtual machine is starting up...',
+        message: 'VM Starting',
+        description: 'Virtual machine is starting up...',
       });
     } catch (err: any) {
-      addNotification({
+      showNotification({
         type: 'error',
-        title: 'Failed to start VM',
-        message: err.message,
+        message: 'Failed to start VM',
+        description: err.message,
       });
     } finally {
       setIsLoading(false);
     }
-  }, [vmId, addNotification]);
+  }, [vmId, showNotification]);
 
   const stopVM = useCallback(async () => {
     if (!vmId) return;
@@ -58,21 +58,21 @@ export const useVM = (vmId?: string) => {
     try {
       setIsLoading(true);
       await vmService.stopVM(vmId);
-      addNotification({
+      showNotification({
         type: 'success',
-        title: 'VM Stopping',
-        message: 'Virtual machine is shutting down...',
+        message: 'VM Stopping',
+        description: 'Virtual machine is shutting down...',
       });
     } catch (err: any) {
-      addNotification({
+      showNotification({
         type: 'error',
-        title: 'Failed to stop VM',
-        message: err.message,
+        message: 'Failed to stop VM',
+        description: err.message,
       });
     } finally {
       setIsLoading(false);
     }
-  }, [vmId, addNotification]);
+  }, [vmId, showNotification]);
 
   const restartVM = useCallback(async () => {
     if (!vmId) return;
@@ -80,21 +80,21 @@ export const useVM = (vmId?: string) => {
     try {
       setIsLoading(true);
       await vmService.restartVM(vmId);
-      addNotification({
+      showNotification({
         type: 'info',
-        title: 'VM Restarting',
-        message: 'Virtual machine is restarting...',
+        message: 'VM Restarting',
+        description: 'Virtual machine is restarting...',
       });
     } catch (err: any) {
-      addNotification({
+      showNotification({
         type: 'error',
-        title: 'Failed to restart VM',
-        message: err.message,
+        message: 'Failed to restart VM',
+        description: err.message,
       });
     } finally {
       setIsLoading(false);
     }
-  }, [vmId, addNotification]);
+  }, [vmId, showNotification]);
 
   // Subscribe to real-time VM status updates
   useEffect(() => {

@@ -40,6 +40,18 @@ class APIClient {
       : 'http://localhost:8000/api/v1';
   }
 
+  private getCsrfToken(): string | null {
+    // Try to get CSRF token from cookie
+    const cookies = document.cookie.split(';');
+    for (const cookie of cookies) {
+      const [name, value] = cookie.trim().split('=');
+      if (name === 'csrf_access_token' || name === 'csrf_token') {
+        return decodeURIComponent(value);
+      }
+    }
+    return null;
+  }
+
   private setupInterceptors(): void {
     // Request interceptor
     this.client.interceptors.request.use(
@@ -48,6 +60,14 @@ class APIClient {
         const token = localStorage.getItem('access_token');
         if (token && config.headers) {
           config.headers.Authorization = `Bearer ${token}`;
+        }
+
+        // Add CSRF token for non-GET requests
+        if (config.method && ['post', 'put', 'patch', 'delete'].includes(config.method.toLowerCase())) {
+          const csrfToken = this.getCsrfToken();
+          if (csrfToken && config.headers) {
+            config.headers['X-CSRF-Token'] = csrfToken;
+          }
         }
 
         // Add request ID for tracing
