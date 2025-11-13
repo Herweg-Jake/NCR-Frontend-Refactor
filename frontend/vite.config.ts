@@ -1,9 +1,13 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { viteCommonjs } from '@originjs/vite-plugin-commonjs';
 import path from 'path';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    viteCommonjs()
+  ],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
@@ -38,6 +42,6 @@ export default defineConfig({
     esbuildOptions: {
       target: 'esnext', // Support top-level await in dependencies
     },
-    exclude: ['@novnc/novnc'], // Exclude noVNC from pre-bundling due to top-level await + CommonJS
+    include: ['@novnc/novnc'], // Include noVNC with CommonJS transformation
   },
 });

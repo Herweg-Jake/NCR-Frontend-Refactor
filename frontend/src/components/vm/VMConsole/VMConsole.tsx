@@ -15,12 +15,8 @@ import {
   Settings
 } from 'lucide-react';
 import { useNotification } from '@/hooks/useNotification';
-// @ts-ignore - noVNC is CommonJS
-import * as RFBModule from '@novnc/novnc/lib/rfb.js';
-
-// Extract RFB from the module
-// @ts-ignore
-const RFB = RFBModule.default || RFBModule;
+// @ts-ignore - noVNC CommonJS module
+import RFB from '@novnc/novnc/lib/rfb.js';
 
 interface VMConsoleProps {
   vm: VM;

@@ -13,7 +13,7 @@
     "clean": "rm -rf dist node_modules"
   },
   "dependencies": {
-    "@novnc/novnc": "^1.6.0",
+    "@novnc/novnc": "^1.5.0",
     "@radix-ui/react-avatar": "^1.1.11",
     "@radix-ui/react-dialog": "^1.0.5",
     "@radix-ui/react-dropdown-menu": "^2.0.6",
@@ -42,6 +42,7 @@
     "zustand": "^4.4.7"
   },
   "devDependencies": {
+    "@originjs/vite-plugin-commonjs": "^1.0.3",
     "@rollup/plugin-commonjs": "^29.0.0",
     "@types/node": "^20.10.0",
     "@types/react": "^18.2.43",
