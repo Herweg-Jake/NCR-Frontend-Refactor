@@ -1,11 +1,39 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 from sqlalchemy import func
+from typing import List, Optional
 from app.database import get_db
 from app.database.models import User, Environment, EnvironmentStatus, Course, Enrollment, UserRole
 from app.core.csrf import verify_csrf_token
+from app.config import settings
+from proxmoxer import ProxmoxAPI
+import logging
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
+
+# Proxmox connection
+class ProxmoxConnection:
+    def __init__(self):
+        self._connection = None
+
+    @property
+    def api(self):
+        if not self._connection:
+            self._connection = ProxmoxAPI(
+                settings.PVE_HOST,
+                user=settings.PVE_USER,
+                password=settings.PVE_PASSWORD.get_secret_value(),
+                verify_ssl=False
+            )
+        return self._connection
+
+    def reconnect(self):
+        """Force reconnection"""
+        self._connection = None
+        return self.api
+
+proxmox_conn = ProxmoxConnection()
 
 # bypass authentication for now
 BYPASS_ADMIN_AUTH = True
@@ -271,9 +299,397 @@ async def configure_course_environments(
                 created_count += 1
     
     db.commit()
-    
+
     return {
         "message": f"Created {created_count} environments",
         "course_id": course_id,
         "student_count": len(enrollments)
+    }
+
+# Get all Proxmox nodes
+@router.get("/admin/nodes")
+async def get_proxmox_nodes(
+    request: Request,
+    db: Session = Depends(get_db)
+):
+    admin = await authenticate_admin(request, db)
+
+    try:
+        nodes = proxmox_conn.api.nodes.get()
+        result = []
+
+        for node in nodes:
+            node_name = node['node']
+            status = node.get('status', 'unknown')
+
+            # Get node statistics if available
+            try:
+                node_status = proxmox_conn.api.nodes(node_name).status.get()
+                result.append({
+                    "name": node_name,
+                    "status": status,
+                    "online": status == 'online',
+                    "cpu_usage": node.get('cpu', 0),
+                    "memory_used": node.get('mem', 0),
+                    "memory_total": node.get('maxmem', 0),
+                    "uptime": node.get('uptime', 0)
+                })
+            except:
+                result.append({
+                    "name": node_name,
+                    "status": status,
+                    "online": status == 'online'
+                })
+
+        return {"nodes": result}
+    except Exception as e:
+        logger.error(f"Error fetching Proxmox nodes: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to fetch Proxmox nodes: {str(e)}")
+
+# Get templates from a specific node
+@router.get("/admin/nodes/{node}/templates")
+async def get_node_templates(
+    node: str,
+    request: Request,
+    db: Session = Depends(get_db)
+):
+    admin = await authenticate_admin(request, db)
+
+    try:
+        templates = []
+
+        # Get QEMU templates
+        try:
+            qemu_vms = proxmox_conn.api.nodes(node).qemu.get()
+            for vm in qemu_vms:
+                if vm.get('template', 0) == 1:
+                    templates.append({
+                        "vmid": vm['vmid'],
+                        "name": vm['name'],
+                        "type": "qemu",
+                        "description": vm.get('description', ''),
+                    })
+        except Exception as e:
+            logger.warning(f"Error fetching QEMU templates: {e}")
+
+        # Get LXC templates
+        try:
+            lxc_containers = proxmox_conn.api.nodes(node).lxc.get()
+            for container in lxc_containers:
+                if container.get('template', 0) == 1:
+                    templates.append({
+                        "vmid": container['vmid'],
+                        "name": container['name'],
+                        "type": "lxc",
+                        "description": container.get('description', ''),
+                    })
+        except Exception as e:
+            logger.warning(f"Error fetching LXC templates: {e}")
+
+        return {"templates": templates}
+    except Exception as e:
+        logger.error(f"Error fetching templates: {e}")
+        raise HTTPException(status_code=500, detail=f"Failed to fetch templates: {str(e)}")
+
+# Get all users
+@router.get("/admin/users")
+async def get_all_users(
+    request: Request,
+    db: Session = Depends(get_db),
+    role: Optional[str] = None
+):
+    admin = await authenticate_admin(request, db)
+
+    query = db.query(User)
+
+    # Filter by role if specified
+    if role:
+        try:
+            user_role = UserRole[role.upper()]
+            query = query.filter(User.role == user_role)
+        except KeyError:
+            raise HTTPException(status_code=400, detail=f"Invalid role: {role}")
+
+    users = query.all()
+
+    result = []
+    for user in users:
+        # Count courses for instructors
+        course_count = 0
+        if user.role == UserRole.INSTRUCTOR:
+            course_count = db.query(func.count(Course.id)).filter(
+                Course.instructor_id == user.id,
+                Course.is_active == True
+            ).scalar()
+
+        # Count enrollments for students
+        enrollment_count = 0
+        if user.role == UserRole.STUDENT:
+            enrollment_count = db.query(func.count(Enrollment.id)).filter(
+                Enrollment.student_id == user.id,
+                Enrollment.is_active == True
+            ).scalar()
+
+        result.append({
+            "id": user.id,
+            "username": user.username,
+            "email": user.email,
+            "first_name": user.first_name,
+            "last_name": user.last_name,
+            "role": user.role.value,
+            "is_active": user.is_active,
+            "course_count": course_count if user.role == UserRole.INSTRUCTOR else None,
+            "enrollment_count": enrollment_count if user.role == UserRole.STUDENT else None
+        })
+
+    return {"users": result}
+
+# Create a new user
+@router.post("/admin/users", dependencies=[Depends(verify_csrf_token)])
+async def create_user(
+    request: Request,
+    data: dict,
+    db: Session = Depends(get_db)
+):
+    admin = await authenticate_admin(request, db)
+
+    username = data.get("username")
+    email = data.get("email")
+    first_name = data.get("first_name")
+    last_name = data.get("last_name")
+    role = data.get("role", "student")
+    password = data.get("password", "changeme123")  # Default password
+
+    if not username or not email or not first_name or not last_name:
+        raise HTTPException(
+            status_code=400,
+            detail="Missing required fields: username, email, first_name, last_name"
+        )
+
+    # Check if username already exists
+    existing_user = db.query(User).filter(User.username == username).first()
+    if existing_user:
+        raise HTTPException(status_code=400, detail=f"Username '{username}' already exists")
+
+    # Check if email already exists
+    existing_email = db.query(User).filter(User.email == email).first()
+    if existing_email:
+        raise HTTPException(status_code=400, detail=f"Email '{email}' already exists")
+
+    # Convert role string to UserRole enum
+    try:
+        user_role = UserRole[role.upper()]
+    except KeyError:
+        raise HTTPException(status_code=400, detail=f"Invalid role: {role}")
+
+    # Create new user
+    new_user = User(
+        username=username,
+        email=email,
+        first_name=first_name,
+        last_name=last_name,
+        role=user_role,
+        is_active=True
+    )
+
+    # Note: In production, you would hash the password
+    # For now, we're using Keycloak for authentication
+
+    db.add(new_user)
+    db.commit()
+    db.refresh(new_user)
+
+    return {
+        "id": new_user.id,
+        "username": new_user.username,
+        "email": new_user.email,
+        "role": new_user.role.value,
+        "message": f"User '{username}' created successfully"
+    }
+
+# Update user
+@router.put("/admin/users/{user_id}", dependencies=[Depends(verify_csrf_token)])
+async def update_user(
+    user_id: int,
+    request: Request,
+    data: dict,
+    db: Session = Depends(get_db)
+):
+    admin = await authenticate_admin(request, db)
+
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    # Update fields if provided
+    if "email" in data:
+        # Check if email is taken by another user
+        existing = db.query(User).filter(
+            User.email == data["email"],
+            User.id != user_id
+        ).first()
+        if existing:
+            raise HTTPException(status_code=400, detail="Email already in use")
+        user.email = data["email"]
+
+    if "first_name" in data:
+        user.first_name = data["first_name"]
+
+    if "last_name" in data:
+        user.last_name = data["last_name"]
+
+    if "role" in data:
+        try:
+            user.role = UserRole[data["role"].upper()]
+        except KeyError:
+            raise HTTPException(status_code=400, detail=f"Invalid role: {data['role']}")
+
+    if "is_active" in data:
+        user.is_active = data["is_active"]
+
+    db.commit()
+    db.refresh(user)
+
+    return {
+        "id": user.id,
+        "username": user.username,
+        "email": user.email,
+        "role": user.role.value,
+        "is_active": user.is_active,
+        "message": f"User '{user.username}' updated successfully"
+    }
+
+# Delete user
+@router.delete("/admin/users/{user_id}", dependencies=[Depends(verify_csrf_token)])
+async def delete_user(
+    user_id: int,
+    request: Request,
+    db: Session = Depends(get_db)
+):
+    admin = await authenticate_admin(request, db)
+
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    # Soft delete by setting is_active to False
+    user.is_active = False
+    db.commit()
+
+    return {"message": f"User '{user.username}' deleted successfully"}
+
+# Assign instructor to course
+@router.post("/admin/courses/{course_id}/instructor", dependencies=[Depends(verify_csrf_token)])
+async def assign_instructor_to_course(
+    course_id: int,
+    request: Request,
+    data: dict,
+    db: Session = Depends(get_db)
+):
+    admin = await authenticate_admin(request, db)
+
+    course = db.query(Course).filter(Course.id == course_id).first()
+    if not course:
+        raise HTTPException(status_code=404, detail="Course not found")
+
+    instructor_id = data.get("instructor_id")
+    if not instructor_id:
+        raise HTTPException(status_code=400, detail="instructor_id is required")
+
+    # Verify instructor exists and has instructor role
+    instructor = db.query(User).filter(
+        User.id == instructor_id,
+        User.role == UserRole.INSTRUCTOR
+    ).first()
+
+    if not instructor:
+        raise HTTPException(
+            status_code=404,
+            detail="Instructor not found or user is not an instructor"
+        )
+
+    course.instructor_id = instructor_id
+    db.commit()
+
+    return {
+        "message": f"Instructor '{instructor.username}' assigned to course '{course.course_name}'",
+        "course_id": course.id,
+        "instructor_id": instructor.id
+    }
+
+# Get system statistics
+@router.get("/admin/stats")
+async def get_system_stats(
+    request: Request,
+    db: Session = Depends(get_db)
+):
+    admin = await authenticate_admin(request, db)
+
+    # Count users by role
+    total_students = db.query(func.count(User.id)).filter(
+        User.role == UserRole.STUDENT,
+        User.is_active == True
+    ).scalar()
+
+    total_instructors = db.query(func.count(User.id)).filter(
+        User.role == UserRole.INSTRUCTOR,
+        User.is_active == True
+    ).scalar()
+
+    total_admins = db.query(func.count(User.id)).filter(
+        User.role == UserRole.ADMIN,
+        User.is_active == True
+    ).scalar()
+
+    # Count courses
+    total_courses = db.query(func.count(Course.id)).filter(
+        Course.is_active == True
+    ).scalar()
+
+    # Count environments by status
+    total_environments = db.query(func.count(Environment.id)).scalar()
+    running_environments = db.query(func.count(Environment.id)).filter(
+        Environment.status == EnvironmentStatus.STARTED
+    ).scalar()
+    stopped_environments = db.query(func.count(Environment.id)).filter(
+        Environment.status == EnvironmentStatus.STOPPED
+    ).scalar()
+
+    # Get Proxmox cluster stats
+    proxmox_stats = {}
+    try:
+        nodes = proxmox_conn.api.nodes.get()
+        online_nodes = sum(1 for node in nodes if node.get('status') == 'online')
+        total_nodes = len(nodes)
+
+        proxmox_stats = {
+            "total_nodes": total_nodes,
+            "online_nodes": online_nodes,
+            "offline_nodes": total_nodes - online_nodes
+        }
+    except Exception as e:
+        logger.warning(f"Could not fetch Proxmox stats: {e}")
+        proxmox_stats = {
+            "total_nodes": 0,
+            "online_nodes": 0,
+            "offline_nodes": 0,
+            "error": str(e)
+        }
+
+    return {
+        "users": {
+            "total_students": total_students,
+            "total_instructors": total_instructors,
+            "total_admins": total_admins,
+            "total_users": total_students + total_instructors + total_admins
+        },
+        "courses": {
+            "total_courses": total_courses
+        },
+        "environments": {
+            "total": total_environments,
+            "running": running_environments,
+            "stopped": stopped_environments
+        },
+        "proxmox": proxmox_stats
     }
