@@ -364,9 +364,9 @@ async def get_console_config(env_id: int, request: Request, db: Session = Depend
 
             # Build WebSocket URL that will be proxied
             if ws_port in [80, 443]:
-                ws_url = f"{ws_protocol}://{ws_host}/api/v1/vm/{env_id}/vnc"
+                ws_url = f"{ws_protocol}://{ws_host}/api/v1/vm/vnc/{env_id}"
             else:
-                ws_url = f"{ws_protocol}://{ws_host}:{ws_port}/api/v1/vm/{env_id}/vnc"
+                ws_url = f"{ws_protocol}://{ws_host}:{ws_port}/api/v1/vm/vnc/{env_id}"
         else:
             # Fallback to direct Proxmox VNC if no IP is set
             # This connects directly to the Proxmox node
