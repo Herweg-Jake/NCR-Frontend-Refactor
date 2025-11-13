@@ -111,13 +111,14 @@ async def login_dev(request: Request, response: Response, db: Session = Depends(
             expires=expires
         )
 
-        # Set CSRF tokens
+        # Set CSRF tokens using standard csrf_protection names
         logger.debug("Generating CSRF token...")
         csrf_cookie_value, csrf_header_value = csrf_protection.generate_token()
         logger.debug(f"CSRF tokens generated - cookie: {csrf_cookie_value[:20]}..., header: {csrf_header_value[:20]}...")
 
+        # HttpOnly cookie with full token data (for backend validation)
         response.set_cookie(
-            key="ncr-csrf-token-cookie",
+            key=csrf_protection.cookie_name,  # "csrf_cookie"
             value=csrf_cookie_value,
             httponly=True,
             secure=False,
@@ -125,8 +126,9 @@ async def login_dev(request: Request, response: Response, db: Session = Depends(
             max_age=max_age
         )
 
+        # Readable cookie with just the token for JS (to send in X-CSRF-Token header)
         response.set_cookie(
-            key="ncr-csrf-token",
+            key=csrf_protection.token_name,  # "csrf_token"
             value=csrf_header_value,
             httponly=False,
             secure=False,
@@ -271,8 +273,8 @@ async def logout(response: Response):
     """Logout endpoint - clears cookies"""
     response.delete_cookie("access_token")
     response.delete_cookie("ws_token")
-    response.delete_cookie("ncr-csrf-token-cookie")
-    response.delete_cookie("ncr-csrf-token")
+    response.delete_cookie(csrf_protection.cookie_name)  # "csrf_cookie"
+    response.delete_cookie(csrf_protection.token_name)  # "csrf_token"
     return {"message": "Logged out successfully"}
 
 @router.get("/me")
