@@ -16,22 +16,51 @@ logger = logging.getLogger(__name__)
 class ProxmoxConnection:
     def __init__(self):
         self._connection = None
+        self._connection_error = None
 
     @property
     def api(self):
         if not self._connection:
-            self._connection = ProxmoxAPI(
-                settings.PVE_HOST,
-                user=settings.PVE_USER,
-                password=settings.PVE_PASSWORD.get_secret_value(),
-                verify_ssl=False
-            )
+            try:
+                # Validate configuration first
+                if not settings.PVE_HOST or not settings.PVE_USER or not settings.PVE_PASSWORD:
+                    error_msg = "Proxmox configuration is incomplete. Please set PVE_HOST, PVE_USER, and PVE_PASSWORD environment variables."
+                    logger.error(error_msg)
+                    self._connection_error = error_msg
+                    raise HTTPException(status_code=503, detail=error_msg)
+
+                logger.info(f"Connecting to Proxmox at {settings.PVE_HOST} as {settings.PVE_USER}")
+                self._connection = ProxmoxAPI(
+                    settings.PVE_HOST,
+                    user=settings.PVE_USER,
+                    password=settings.PVE_PASSWORD.get_secret_value(),
+                    verify_ssl=False
+                )
+                logger.info("Proxmox connection established successfully")
+                self._connection_error = None
+            except HTTPException:
+                raise
+            except Exception as e:
+                error_msg = f"Failed to connect to Proxmox: {str(e)}"
+                logger.error(error_msg)
+                self._connection_error = error_msg
+                raise HTTPException(status_code=503, detail=error_msg)
         return self._connection
 
     def reconnect(self):
         """Force reconnection"""
+        logger.info("Forcing Proxmox reconnection...")
         self._connection = None
+        self._connection_error = None
         return self.api
+
+    def is_configured(self) -> bool:
+        """Check if Proxmox is properly configured"""
+        return bool(settings.PVE_HOST and settings.PVE_USER and settings.PVE_PASSWORD)
+
+    def get_connection_error(self) -> Optional[str]:
+        """Get the last connection error if any"""
+        return self._connection_error
 
 proxmox_conn = ProxmoxConnection()
 
@@ -314,10 +343,20 @@ async def get_proxmox_nodes(
 ):
     admin = await authenticate_admin(request, db)
 
+    # Check if Proxmox is configured
+    if not proxmox_conn.is_configured():
+        logger.warning("Proxmox is not configured - cannot fetch nodes")
+        raise HTTPException(
+            status_code=503,
+            detail="Proxmox is not configured. Please set PVE_HOST, PVE_USER, and PVE_PASSWORD in your environment variables."
+        )
+
     try:
+        logger.info("Fetching Proxmox nodes...")
         nodes = proxmox_conn.api.nodes.get()
         result = []
 
+        logger.info(f"Found {len(nodes)} Proxmox node(s)")
         for node in nodes:
             node_name = node['node']
             status = node.get('status', 'unknown')
@@ -334,7 +373,8 @@ async def get_proxmox_nodes(
                     "memory_total": node.get('maxmem', 0),
                     "uptime": node.get('uptime', 0)
                 })
-            except:
+            except Exception as node_err:
+                logger.warning(f"Could not get detailed stats for node {node_name}: {node_err}")
                 result.append({
                     "name": node_name,
                     "status": status,
@@ -342,9 +382,21 @@ async def get_proxmox_nodes(
                 })
 
         return {"nodes": result}
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"Error fetching Proxmox nodes: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to fetch Proxmox nodes: {str(e)}")
+        logger.error(f"Error fetching Proxmox nodes: {str(e)}", exc_info=True)
+
+        # Provide helpful error messages
+        error_msg = str(e)
+        if "connection" in error_msg.lower() or "timeout" in error_msg.lower():
+            detail = f"Cannot connect to Proxmox server at {settings.PVE_HOST}. Please check network connectivity and ensure Proxmox is running."
+        elif "authentication" in error_msg.lower() or "auth" in error_msg.lower():
+            detail = f"Proxmox authentication failed. Please check PVE_USER and PVE_PASSWORD credentials."
+        else:
+            detail = f"Failed to fetch Proxmox nodes: {error_msg}"
+
+        raise HTTPException(status_code=500, detail=detail)
 
 # Get templates from a specific node
 @router.get("/admin/nodes/{node}/templates")
@@ -355,12 +407,22 @@ async def get_node_templates(
 ):
     admin = await authenticate_admin(request, db)
 
+    # Check if Proxmox is configured
+    if not proxmox_conn.is_configured():
+        logger.warning("Proxmox is not configured - cannot fetch templates")
+        raise HTTPException(
+            status_code=503,
+            detail="Proxmox is not configured. Please set PVE_HOST, PVE_USER, and PVE_PASSWORD in your environment variables."
+        )
+
     try:
+        logger.info(f"Fetching templates from node: {node}")
         templates = []
 
         # Get QEMU templates
         try:
             qemu_vms = proxmox_conn.api.nodes(node).qemu.get()
+            qemu_template_count = 0
             for vm in qemu_vms:
                 if vm.get('template', 0) == 1:
                     templates.append({
@@ -369,12 +431,15 @@ async def get_node_templates(
                         "type": "qemu",
                         "description": vm.get('description', ''),
                     })
+                    qemu_template_count += 1
+            logger.info(f"Found {qemu_template_count} QEMU template(s) on node {node}")
         except Exception as e:
-            logger.warning(f"Error fetching QEMU templates: {e}")
+            logger.warning(f"Error fetching QEMU templates from node {node}: {e}")
 
         # Get LXC templates
         try:
             lxc_containers = proxmox_conn.api.nodes(node).lxc.get()
+            lxc_template_count = 0
             for container in lxc_containers:
                 if container.get('template', 0) == 1:
                     templates.append({
@@ -383,13 +448,28 @@ async def get_node_templates(
                         "type": "lxc",
                         "description": container.get('description', ''),
                     })
+                    lxc_template_count += 1
+            logger.info(f"Found {lxc_template_count} LXC template(s) on node {node}")
         except Exception as e:
-            logger.warning(f"Error fetching LXC templates: {e}")
+            logger.warning(f"Error fetching LXC templates from node {node}: {e}")
 
+        logger.info(f"Total templates found on node {node}: {len(templates)}")
         return {"templates": templates}
+    except HTTPException:
+        raise
     except Exception as e:
-        logger.error(f"Error fetching templates: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to fetch templates: {str(e)}")
+        logger.error(f"Error fetching templates from node {node}: {str(e)}", exc_info=True)
+
+        # Provide helpful error messages
+        error_msg = str(e)
+        if "connection" in error_msg.lower() or "timeout" in error_msg.lower():
+            detail = f"Cannot connect to Proxmox node '{node}'. Please check network connectivity."
+        elif "not found" in error_msg.lower() or "404" in error_msg:
+            detail = f"Node '{node}' not found in Proxmox cluster."
+        else:
+            detail = f"Failed to fetch templates from node {node}: {error_msg}"
+
+        raise HTTPException(status_code=500, detail=detail)
 
 # Get all users
 @router.get("/admin/users")
