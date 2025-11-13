@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { VM } from '@/types/vm';
+import { VM, ConsoleConfig } from '@/types/vm';
 import { vmService } from '@/services/api/vm';
 import { LoadingSpinner } from '@/components/common/LoadingSpinner/LoadingSpinner';
 import { Button } from '@/components/common/Button/Button';
@@ -15,6 +15,7 @@ import {
   Settings
 } from 'lucide-react';
 import { useNotification } from '@/hooks/useNotification';
+import { SSHConsole } from './SSHConsole';
 // @ts-ignore - noVNC CommonJS module
 import RFB from '@novnc/novnc/lib/rfb.js';
 
@@ -22,13 +23,6 @@ interface VMConsoleProps {
   vm: VM;
   onClose: () => void;
   className?: string;
-}
-
-interface ConsoleConfig {
-  ticket: string;
-  wsUrl?: string;
-  password?: string;
-  port?: number;
 }
 
 export const VMConsole: React.FC<VMConsoleProps> = ({ vm, onClose, className = '' }) => {
@@ -40,6 +34,7 @@ export const VMConsole: React.FC<VMConsoleProps> = ({ vm, onClose, className = '
   const [isConnected, setIsConnected] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [clipboardText, setClipboardText] = useState('');
+  const [consoleConfig, setConsoleConfig] = useState<ConsoleConfig | null>(null);
   const rfbRef = useRef<any>(null);
   const { showNotification } = useNotification();
 
@@ -64,6 +59,16 @@ export const VMConsole: React.FC<VMConsoleProps> = ({ vm, onClose, className = '
       const envId = vm.env_id ? vm.env_id.toString() : vm.id;
       const config = await vmService.getConsoleConfig(envId);
 
+      // Store config in state
+      setConsoleConfig(config);
+
+      // Check connection type - if SSH, let SSHConsole component handle it
+      if (config.connection_type === 'ssh') {
+        setIsLoading(false);
+        return;
+      }
+
+      // VNC connection logic (existing code)
       if (!canvasRef.current) {
         throw new Error('Canvas container not ready');
       }
@@ -421,12 +426,32 @@ export const VMConsole: React.FC<VMConsoleProps> = ({ vm, onClose, className = '
           </div>
         )}
 
+        {/* SSH Console */}
+        {consoleConfig?.connection_type === 'ssh' && !isLoading && !error && (
+          <SSHConsole
+            config={consoleConfig}
+            onError={(err) => setError(err)}
+            onConnected={() => {
+              setIsConnected(true);
+              showNotification({
+                type: 'success',
+                message: 'SSH console connected',
+              });
+            }}
+            onDisconnected={() => {
+              setIsConnected(false);
+            }}
+          />
+        )}
+
         {/* NoVNC Canvas Container */}
-        <div 
-          ref={canvasRef}
-          id="novnc-container"
-          className="w-full h-full"
-        />
+        {(!consoleConfig || consoleConfig.connection_type !== 'ssh') && (
+          <div
+            ref={canvasRef}
+            id="novnc-container"
+            className="w-full h-full"
+          />
+        )}
       </div>
 
       {/* Status Bar */}

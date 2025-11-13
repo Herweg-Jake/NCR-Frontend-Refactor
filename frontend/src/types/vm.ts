@@ -37,8 +37,12 @@ export interface VMOperation {
 }
 
 export interface ConsoleConfig {
+  connection_type?: 'ssh' | 'vnc' | 'rdp';
   ticket?: string;  // Make it optional with ?
   wsUrl?: string;
   password?: string;
   port?: number;
+  ssh_username?: string;
+  ssh_port?: number;
+  ip_address?: string;
 }
