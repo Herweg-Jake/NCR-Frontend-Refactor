@@ -37,22 +37,51 @@ def map_status_to_frontend(status: EnvironmentStatus) -> str:
 class ProxmoxConnection:
     def __init__(self):
         self._connection = None
-    
+        self._connection_error = None
+
     @property
     def api(self):
         if not self._connection:
-            self._connection = ProxmoxAPI(
-                settings.PVE_HOST,
-                user=settings.PVE_USER,
-                password=settings.PVE_PASSWORD.get_secret_value(),
-                verify_ssl=False
-            )
+            try:
+                # Validate configuration first
+                if not settings.PVE_HOST or not settings.PVE_USER or not settings.PVE_PASSWORD:
+                    error_msg = "Proxmox configuration is incomplete. Please set PVE_HOST, PVE_USER, and PVE_PASSWORD environment variables."
+                    logger.error(error_msg)
+                    self._connection_error = error_msg
+                    raise HTTPException(status_code=503, detail=error_msg)
+
+                logger.info(f"Connecting to Proxmox at {settings.PVE_HOST} as {settings.PVE_USER}")
+                self._connection = ProxmoxAPI(
+                    settings.PVE_HOST,
+                    user=settings.PVE_USER,
+                    password=settings.PVE_PASSWORD.get_secret_value(),
+                    verify_ssl=False
+                )
+                logger.info("Proxmox connection established successfully")
+                self._connection_error = None
+            except HTTPException:
+                raise
+            except Exception as e:
+                error_msg = f"Failed to connect to Proxmox: {str(e)}"
+                logger.error(error_msg)
+                self._connection_error = error_msg
+                raise HTTPException(status_code=503, detail=error_msg)
         return self._connection
-    
+
     def reconnect(self):
         """Force reconnection"""
+        logger.info("Forcing Proxmox reconnection...")
         self._connection = None
+        self._connection_error = None
         return self.api
+
+    def is_configured(self) -> bool:
+        """Check if Proxmox is properly configured"""
+        return bool(settings.PVE_HOST and settings.PVE_USER and settings.PVE_PASSWORD)
+
+    def get_connection_error(self) -> Optional[str]:
+        """Get the last connection error if any"""
+        return self._connection_error
 
 proxmox_conn = ProxmoxConnection()
 
@@ -119,6 +148,14 @@ async def start_vm(env_id: int, request: Request, db: Session = Depends(get_db))
         return {"status": map_status_to_frontend(EnvironmentStatus.STARTED), "message": "VM already running"}
     
     try:
+        # Check if Proxmox is configured
+        if not proxmox_conn.is_configured():
+            logger.error("Proxmox is not configured")
+            return {
+                "status": map_status_to_frontend(EnvironmentStatus.ERROR),
+                "message": "Proxmox is not configured. Please contact your administrator."
+            }
+
         # If node is not set, try to find it
         if not env.node:
             logger.info(f"Node not set for VM {env.vmid}, searching...")
@@ -126,43 +163,73 @@ async def start_vm(env_id: int, request: Request, db: Session = Depends(get_db))
             if found_node:
                 env.node = found_node
                 logger.info(f"Found VM {env.vmid} on node {found_node}")
+                db.commit()
             else:
                 logger.error(f"VM {env.vmid} not found on any node")
-                return {"status": map_status_to_frontend(EnvironmentStatus.ERROR), "message": f"VM {env.vmid} not found on any Proxmox node"}
-        
+                return {
+                    "status": map_status_to_frontend(EnvironmentStatus.ERROR),
+                    "message": f"VM {env.vmid} not found on any Proxmox node. Please contact your administrator."
+                }
+
+        logger.info(f"Starting {env.vm_type} VM {env.vmid} on node {env.node}")
+
         # Start the VM
         node = proxmox_conn.api.nodes(env.node)
         if env.vm_type == "lxc":
-            node.lxc(env.vmid).status.start.post()
+            result = node.lxc(env.vmid).status.start.post()
         else:
-            node.qemu(env.vmid).status.start.post()
-        
+            result = node.qemu(env.vmid).status.start.post()
+
+        logger.info(f"VM {env.vmid} start command sent successfully")
+
         # Update database
         env.status = EnvironmentStatus.STARTED
         env.last_accessed = func.now()
         db.commit()
-        
+
         # Update cache and publish update
         RedisCache.set(cache_key, {
             'status': EnvironmentStatus.STARTED,
             'last_action': 'start',
             'timestamp': datetime.utcnow().isoformat()
         }, expire=60)
-        
+
         # Publish status change for real-time updates
         RedisCache.publish(f"vm:updates:{user.id}", {
             'environment_id': env_id,
             'status': EnvironmentStatus.STARTED,
             'action': 'start'
         })
-        
+
         return {"status": map_status_to_frontend(EnvironmentStatus.STARTED), "message": "VM started successfully"}
-        
+
+    except HTTPException as e:
+        db.rollback()
+        logger.error(f"HTTP exception starting VM {env.vmid}: {e.detail}")
+        return {"status": map_status_to_frontend(EnvironmentStatus.ERROR), "message": str(e.detail)}
     except Exception as e:
         db.rollback()
+        logger.error(f"Error starting VM {env.vmid}: {str(e)}", exc_info=True)
         # Try to reconnect on error
-        proxmox_conn.reconnect()
-        return {"status": map_status_to_frontend(EnvironmentStatus.ERROR), "message": f"Failed to start VM: {e}"}
+        try:
+            proxmox_conn.reconnect()
+        except:
+            pass
+
+        # Provide more helpful error messages
+        error_msg = str(e)
+        if "connection" in error_msg.lower() or "timeout" in error_msg.lower():
+            message = "Cannot connect to Proxmox server. Please contact your administrator."
+        elif "authentication" in error_msg.lower() or "auth" in error_msg.lower():
+            message = "Proxmox authentication failed. Please contact your administrator."
+        elif "permission" in error_msg.lower():
+            message = "Insufficient permissions to start VM. Please contact your administrator."
+        elif "not found" in error_msg.lower() or "404" in error_msg:
+            message = f"VM {env.vmid} not found on Proxmox. Please contact your administrator."
+        else:
+            message = f"Failed to start VM: {error_msg}"
+
+        return {"status": map_status_to_frontend(EnvironmentStatus.ERROR), "message": message}
 
 @router.post("/stop/{env_id}", dependencies=[Depends(verify_csrf_token)])
 async def stop_vm(env_id: int, request: Request, db: Session = Depends(get_db)):
@@ -178,6 +245,14 @@ async def stop_vm(env_id: int, request: Request, db: Session = Depends(get_db)):
         return {"status": map_status_to_frontend(EnvironmentStatus.STOPPED), "message": "VM already stopped"}
     
     try:
+        # Check if Proxmox is configured
+        if not proxmox_conn.is_configured():
+            logger.error("Proxmox is not configured")
+            return {
+                "status": map_status_to_frontend(EnvironmentStatus.ERROR),
+                "message": "Proxmox is not configured. Please contact your administrator."
+            }
+
         # If node is not set, try to find it
         if not env.node:
             logger.info(f"Node not set for VM {env.vmid}, searching...")
@@ -185,41 +260,72 @@ async def stop_vm(env_id: int, request: Request, db: Session = Depends(get_db)):
             if found_node:
                 env.node = found_node
                 logger.info(f"Found VM {env.vmid} on node {found_node}")
+                db.commit()
             else:
                 logger.error(f"VM {env.vmid} not found on any node")
-                return {"status": map_status_to_frontend(EnvironmentStatus.ERROR), "message": f"VM {env.vmid} not found on any Proxmox node"}
-        
+                return {
+                    "status": map_status_to_frontend(EnvironmentStatus.ERROR),
+                    "message": f"VM {env.vmid} not found on any Proxmox node. Please contact your administrator."
+                }
+
+        logger.info(f"Stopping {env.vm_type} VM {env.vmid} on node {env.node}")
+
         # Stop the VM
         node = proxmox_conn.api.nodes(env.node)
         if env.vm_type == "lxc":
             node.lxc(env.vmid).status.shutdown.post()
         else:
             node.qemu(env.vmid).status.shutdown.post()
-        
+
+        logger.info(f"VM {env.vmid} stop command sent successfully")
+
         # Update database
         env.status = EnvironmentStatus.STOPPED
         env.last_accessed = func.now()
         db.commit()
-        
+
         # Update cache and publish
         RedisCache.set(cache_key, {
             'status': EnvironmentStatus.STOPPED,
             'last_action': 'stop',
             'timestamp': datetime.utcnow().isoformat()
         }, expire=60)
-        
+
         RedisCache.publish(f"vm:updates:{user.id}", {
             'environment_id': env_id,
             'status': EnvironmentStatus.STOPPED,
             'action': 'stop'
         })
-        
+
         return {"status": map_status_to_frontend(EnvironmentStatus.STOPPED), "message": "VM stopped successfully"}
-        
+
+    except HTTPException as e:
+        db.rollback()
+        logger.error(f"HTTP exception stopping VM {env.vmid}: {e.detail}")
+        return {"status": map_status_to_frontend(EnvironmentStatus.ERROR), "message": str(e.detail)}
     except Exception as e:
         db.rollback()
-        proxmox_conn.reconnect()
-        return {"status": map_status_to_frontend(EnvironmentStatus.ERROR), "message": f"Failed to stop VM: {e}"}
+        logger.error(f"Error stopping VM {env.vmid}: {str(e)}", exc_info=True)
+        # Try to reconnect on error
+        try:
+            proxmox_conn.reconnect()
+        except:
+            pass
+
+        # Provide more helpful error messages
+        error_msg = str(e)
+        if "connection" in error_msg.lower() or "timeout" in error_msg.lower():
+            message = "Cannot connect to Proxmox server. Please contact your administrator."
+        elif "authentication" in error_msg.lower() or "auth" in error_msg.lower():
+            message = "Proxmox authentication failed. Please contact your administrator."
+        elif "permission" in error_msg.lower():
+            message = "Insufficient permissions to stop VM. Please contact your administrator."
+        elif "not found" in error_msg.lower() or "404" in error_msg:
+            message = f"VM {env.vmid} not found on Proxmox. Please contact your administrator."
+        else:
+            message = f"Failed to stop VM: {error_msg}"
+
+        return {"status": map_status_to_frontend(EnvironmentStatus.ERROR), "message": message}
 
 @router.get("/status/{env_id}")
 async def get_vm_status_endpoint(env_id: int, request: Request, db: Session = Depends(get_db)):
