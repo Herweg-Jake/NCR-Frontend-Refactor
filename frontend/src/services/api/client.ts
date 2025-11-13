@@ -45,8 +45,11 @@ class APIClient {
     const cookies = document.cookie.split(';');
     for (const cookie of cookies) {
       const [name, value] = cookie.trim().split('=');
-      if (name === 'csrf_access_token' || name === 'csrf_token') {
-        return decodeURIComponent(value);
+      if (name === 'csrf_cookie') {
+        // Extract just the token part (first part before colon)
+        const decodedValue = decodeURIComponent(value);
+        const tokenPart = decodedValue.split(':')[0];
+        return tokenPart;
       }
     }
     return null;
