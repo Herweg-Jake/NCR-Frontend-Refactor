@@ -1,13 +1,66 @@
 import { apiClient } from './client';
 import { Course, Instructor, ClassCreationData, UserVMData } from '@/types/admin';
 
+export interface ProxmoxNode {
+  name: string;
+  status: string;
+  online: boolean;
+  cpu_usage?: number;
+  memory_used?: number;
+  memory_total?: number;
+  uptime?: number;
+}
+
+export interface ProxmoxTemplate {
+  vmid: number;
+  name: string;
+  type: 'qemu' | 'lxc';
+  description?: string;
+}
+
+export interface AdminUser {
+  id: number;
+  username: string;
+  email: string;
+  first_name: string;
+  last_name: string;
+  role: string;
+  is_active: boolean;
+  course_count?: number | null;
+  enrollment_count?: number | null;
+}
+
+export interface SystemStats {
+  users: {
+    total_students: number;
+    total_instructors: number;
+    total_admins: number;
+    total_users: number;
+  };
+  courses: {
+    total_courses: number;
+  };
+  environments: {
+    total: number;
+    running: number;
+    stopped: number;
+  };
+  proxmox: {
+    total_nodes: number;
+    online_nodes: number;
+    offline_nodes: number;
+    error?: string;
+  };
+}
+
 class AdminService {
   // Course management
   async getAllCourses(): Promise<Course[]> {
-    return apiClient.get<Course[]>('/admin/courses');
+    const response = await apiClient.get<{ courses: Course[] }>('/admin/courses');
+    return response.courses;
   }
 
-  async createCourse(data: ClassCreationData): Promise<Course> {
+  async createCourse(data: { course_name: string; semester: string; year: number }): Promise<Course> {
     return apiClient.post<Course>('/admin/courses', data);
   }
 
@@ -19,26 +72,111 @@ class AdminService {
     return apiClient.delete(`/admin/courses/${courseId}`);
   }
 
-  // Instructor management
-  async getInstructors(): Promise<Instructor[]> {
-    return apiClient.get<Instructor[]>('/admin/instructors');
+  async assignInstructor(courseId: number, instructorId: number): Promise<void> {
+    return apiClient.post(`/admin/courses/${courseId}/instructor`, { instructor_id: instructorId });
   }
 
-  async assignInstructor(courseId: number, instructorId: string): Promise<void> {
-    return apiClient.post(`/admin/courses/${courseId}/instructors`, { instructorId });
+  // Student management for courses
+  async addStudentsToCourse(courseId: number, usernames: string[]): Promise<{
+    message: string;
+    added: string[];
+    errors: string[];
+  }> {
+    return apiClient.post(`/admin/courses/${courseId}/students`, { usernames });
   }
 
-  // VM provisioning
+  // Environment configuration
+  async configureEnvironments(courseId: number, data: {
+    node: string;
+    environments: Array<{
+      name: string;
+      amount: number;
+      template: string;
+      type: 'qemu' | 'lxc';
+    }>;
+  }): Promise<{
+    message: string;
+    course_id: number;
+    student_count: number;
+  }> {
+    return apiClient.post(`/admin/courses/${courseId}/environments`, data);
+  }
+
+  // Proxmox integration
+  async getNodes(): Promise<ProxmoxNode[]> {
+    const response = await apiClient.get<{ nodes: ProxmoxNode[] }>('/admin/nodes');
+    return response.nodes;
+  }
+
+  async getTemplates(node: string): Promise<ProxmoxTemplate[]> {
+    const response = await apiClient.get<{ templates: ProxmoxTemplate[] }>(`/admin/nodes/${node}/templates`);
+    return response.templates;
+  }
+
+  // User management
+  async getAllUsers(role?: string): Promise<AdminUser[]> {
+    const params = role ? `?role=${role}` : '';
+    const response = await apiClient.get<{ users: AdminUser[] }>(`/admin/users${params}`);
+    return response.users;
+  }
+
+  async createUser(data: {
+    username: string;
+    email: string;
+    first_name: string;
+    last_name: string;
+    role: string;
+    password?: string;
+  }): Promise<{
+    id: number;
+    username: string;
+    email: string;
+    role: string;
+    message: string;
+  }> {
+    return apiClient.post('/admin/users', data);
+  }
+
+  async updateUser(userId: number, data: {
+    email?: string;
+    first_name?: string;
+    last_name?: string;
+    role?: string;
+    is_active?: boolean;
+  }): Promise<{
+    id: number;
+    username: string;
+    email: string;
+    role: string;
+    is_active: boolean;
+    message: string;
+  }> {
+    return apiClient.put(`/admin/users/${userId}`, data);
+  }
+
+  async deleteUser(userId: number): Promise<void> {
+    return apiClient.delete(`/admin/users/${userId}`);
+  }
+
+  // System statistics
+  async getSystemStats(): Promise<SystemStats> {
+    return apiClient.get<SystemStats>('/admin/stats');
+  }
+
+  // VM provisioning (legacy method - consider deprecating)
   async provisionVMs(data: UserVMData): Promise<void> {
     return apiClient.post('/admin/provision-vms', data);
   }
 
-  async getNodes(): Promise<string[]> {
-    return apiClient.get<string[]>('/admin/nodes');
-  }
-
-  async getTemplates(node: string): Promise<string[]> {
-    return apiClient.get<string[]>(`/admin/templates`, { node });
+  // Instructor management (if needed)
+  async getInstructors(): Promise<Instructor[]> {
+    const users = await this.getAllUsers('instructor');
+    return users.map(user => ({
+      id: user.id.toString(),
+      name: `${user.first_name} ${user.last_name}`,
+      email: user.email,
+      courses: user.course_count || 0,
+    }));
   }
 }
 
