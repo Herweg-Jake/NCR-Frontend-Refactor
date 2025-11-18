@@ -100,9 +100,9 @@ async def authenticate_admin(request: Request, db: Session) -> User:
         raise HTTPException(status_code=401, detail=f"Authentication error: {str(e)}")
 
 # get all courses
-@router.get("/admin/courses")
+@router.get("/courses")
 async def get_all_courses(
-    request: Request, 
+    request: Request,
     db: Session = Depends(get_db)
 ):
     # Authenticate admin (or bypass for testing)
@@ -145,7 +145,7 @@ async def get_all_courses(
     return {"courses": result}
 
 # create new course
-@router.post("/admin/courses", dependencies=[Depends(verify_csrf_token)])
+@router.post("/courses", dependencies=[Depends(verify_csrf_token)])
 async def create_course(
     request: Request,
     data: dict,
@@ -186,7 +186,7 @@ async def create_course(
     }
 
 # delete course
-@router.delete("/admin/courses/{course_id}", dependencies=[Depends(verify_csrf_token)])
+@router.delete("/courses/{course_id}", dependencies=[Depends(verify_csrf_token)])
 async def delete_course(
     course_id: int,
     request: Request,
@@ -205,7 +205,7 @@ async def delete_course(
     return {"message": f"Course '{course.course_name}' deleted successfully"}
 
 # Add students to course
-@router.post("/admin/courses/{course_id}/students", dependencies=[Depends(verify_csrf_token)])
+@router.post("/courses/{course_id}/students", dependencies=[Depends(verify_csrf_token)])
 async def add_students_to_course(
     course_id: int,
     request: Request,
@@ -260,7 +260,7 @@ async def add_students_to_course(
     }
 
 # Configure environments for course
-@router.post("/admin/courses/{course_id}/environments", dependencies=[Depends(verify_csrf_token)])
+@router.post("/courses/{course_id}/environments", dependencies=[Depends(verify_csrf_token)])
 async def configure_course_environments(
     course_id: int,
     request: Request,
@@ -339,7 +339,7 @@ async def configure_course_environments(
     }
 
 # Get all Proxmox nodes
-@router.get("/admin/nodes")
+@router.get("/nodes")
 async def get_proxmox_nodes(
     request: Request,
     db: Session = Depends(get_db)
@@ -402,7 +402,7 @@ async def get_proxmox_nodes(
         raise HTTPException(status_code=500, detail=detail)
 
 # Get templates from a specific node
-@router.get("/admin/nodes/{node}/templates")
+@router.get("/nodes/{node}/templates")
 async def get_node_templates(
     node: str,
     request: Request,
@@ -475,7 +475,7 @@ async def get_node_templates(
         raise HTTPException(status_code=500, detail=detail)
 
 # Get all users
-@router.get("/admin/users")
+@router.get("/users")
 async def get_all_users(
     request: Request,
     db: Session = Depends(get_db),
@@ -528,7 +528,7 @@ async def get_all_users(
     return {"users": result}
 
 # Create a new user
-@router.post("/admin/users", dependencies=[Depends(verify_csrf_token)])
+@router.post("/users", dependencies=[Depends(verify_csrf_token)])
 async def create_user(
     request: Request,
     data: dict,
@@ -591,7 +591,7 @@ async def create_user(
     }
 
 # Update user
-@router.put("/admin/users/{user_id}", dependencies=[Depends(verify_csrf_token)])
+@router.put("/users/{user_id}", dependencies=[Depends(verify_csrf_token)])
 async def update_user(
     user_id: int,
     request: Request,
@@ -643,7 +643,7 @@ async def update_user(
     }
 
 # Delete user
-@router.delete("/admin/users/{user_id}", dependencies=[Depends(verify_csrf_token)])
+@router.delete("/users/{user_id}", dependencies=[Depends(verify_csrf_token)])
 async def delete_user(
     user_id: int,
     request: Request,
@@ -662,7 +662,7 @@ async def delete_user(
     return {"message": f"User '{user.username}' deleted successfully"}
 
 # Assign instructor to course
-@router.post("/admin/courses/{course_id}/instructor", dependencies=[Depends(verify_csrf_token)])
+@router.post("/courses/{course_id}/instructor", dependencies=[Depends(verify_csrf_token)])
 async def assign_instructor_to_course(
     course_id: int,
     request: Request,
@@ -701,7 +701,7 @@ async def assign_instructor_to_course(
     }
 
 # Get system statistics
-@router.get("/admin/stats")
+@router.get("/stats")
 async def get_system_stats(
     request: Request,
     db: Session = Depends(get_db)
@@ -924,7 +924,7 @@ def get_vm_ip_address(proxmox, node: str, vmid: int, vm_type: str = "qemu", time
         return None
 
 # Bulk VM provisioning from YAML
-@router.post("/admin/provision-yaml", dependencies=[Depends(verify_csrf_token)])
+@router.post("/provision-yaml", dependencies=[Depends(verify_csrf_token)])
 async def provision_vms_from_yaml(
     request: Request,
     data: dict,
@@ -1122,7 +1122,7 @@ async def provision_vms_from_yaml(
     }
 
 # Bulk user creation from list
-@router.post("/admin/users/bulk", dependencies=[Depends(verify_csrf_token)])
+@router.post("/users/bulk", dependencies=[Depends(verify_csrf_token)])
 async def create_users_bulk(
     request: Request,
     data: dict,
