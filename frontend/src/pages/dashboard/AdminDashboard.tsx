@@ -27,9 +27,14 @@ export const AdminDashboard: React.FC = () => {
   const [showCourseModal, setShowCourseModal] = useState(false);
   const [showUserModal, setShowUserModal] = useState(false);
   const [showVMModal, setShowVMModal] = useState(false);
+  const [showYAMLModal, setShowYAMLModal] = useState(false);
+  const [showBulkUserModal, setShowBulkUserModal] = useState(false);
   const [showEnrollModal, setShowEnrollModal] = useState(false);
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
   const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
+  const [yamlContent, setYamlContent] = useState('');
+  const [bulkUserInput, setBulkUserInput] = useState('');
+  const [isProvisioning, setIsProvisioning] = useState(false);
 
   // Form states
   const [courseForm, setCourseForm] = useState({
@@ -330,6 +335,87 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
+  const handleYAMLProvisioning = async () => {
+    if (!yamlContent.trim()) {
+      addNotification({
+        type: 'error',
+        title: 'Missing YAML content',
+        message: 'Please enter a YAML specification',
+      });
+      return;
+    }
+
+    try {
+      setIsProvisioning(true);
+      const result = await adminService.provisionVMsFromYAML(yamlContent);
+
+      addNotification({
+        type: result.results.failed > 0 ? 'warning' : 'success',
+        title: 'VM Provisioning Complete',
+        message: result.message,
+      });
+
+      if (result.results.errors.length > 0) {
+        console.error('Provisioning errors:', result.results.errors);
+      }
+
+      setShowYAMLModal(false);
+      setYamlContent('');
+      fetchSystemStats();
+    } catch (error: any) {
+      addNotification({
+        type: 'error',
+        title: 'Failed to provision VMs',
+        message: error.message,
+      });
+    } finally {
+      setIsProvisioning(false);
+    }
+  };
+
+  const handleBulkUserCreation = async () => {
+    if (!bulkUserInput.trim()) {
+      addNotification({
+        type: 'error',
+        title: 'Missing user data',
+        message: 'Please enter user information',
+      });
+      return;
+    }
+
+    try {
+      // Parse CSV format: username,email,first_name,last_name,role
+      const lines = bulkUserInput.trim().split('\n');
+      const users = lines.map(line => {
+        const [username, email, first_name, last_name, role] = line.split(',').map(s => s.trim());
+        return { username, email, first_name, last_name, role: role || 'student' };
+      });
+
+      const result = await adminService.createUsersBulk(users);
+
+      addNotification({
+        type: result.results.failed > 0 ? 'warning' : 'success',
+        title: 'Bulk User Creation Complete',
+        message: result.message,
+      });
+
+      if (result.results.errors.length > 0) {
+        console.error('User creation errors:', result.results.errors);
+      }
+
+      setShowBulkUserModal(false);
+      setBulkUserInput('');
+      fetchUsers();
+      fetchSystemStats();
+    } catch (error: any) {
+      addNotification({
+        type: 'error',
+        title: 'Failed to create users',
+        message: error.message,
+      });
+    }
+  };
+
   const resetCourseForm = () => {
     setCourseForm({
       course_name: '',
@@ -579,14 +665,24 @@ export const AdminDashboard: React.FC = () => {
           <CardHeader>
             <div className="flex justify-between items-center">
               <h3 className="text-lg font-semibold">All Users</h3>
-              <Button
-                variant="primary"
-                size="sm"
-                icon={<Plus className="h-4 w-4" />}
-                onClick={() => setShowUserModal(true)}
-              >
-                Create User
-              </Button>
+              <div className="flex space-x-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={<Users className="h-4 w-4" />}
+                  onClick={() => setShowBulkUserModal(true)}
+                >
+                  Bulk Create
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  icon={<Plus className="h-4 w-4" />}
+                  onClick={() => setShowUserModal(true)}
+                >
+                  Create User
+                </Button>
+              </div>
             </div>
           </CardHeader>
           <CardContent>
@@ -667,27 +763,51 @@ export const AdminDashboard: React.FC = () => {
           <CardHeader>
             <div className="flex justify-between items-center">
               <h3 className="text-lg font-semibold">Provision Virtual Machines</h3>
-              <Button
-                variant="primary"
-                size="sm"
-                icon={<Plus className="h-4 w-4" />}
-                onClick={() => setShowVMModal(true)}
-              >
-                Provision VMs
-              </Button>
+              <div className="flex space-x-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={<Settings className="h-4 w-4" />}
+                  onClick={() => setShowVMModal(true)}
+                >
+                  Form Mode
+                </Button>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  icon={<Plus className="h-4 w-4" />}
+                  onClick={() => setShowYAMLModal(true)}
+                >
+                  Provision from YAML
+                </Button>
+              </div>
             </div>
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
               <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                <h4 className="font-medium text-blue-900 mb-2">VM Provisioning Workflow</h4>
-                <ol className="space-y-2 text-sm text-blue-800">
-                  <li>1. Select a course to provision VMs for</li>
-                  <li>2. Choose a Proxmox node</li>
-                  <li>3. Select a VM template (QEMU or LXC)</li>
-                  <li>4. Configure environment settings</li>
-                  <li>5. VMs will be automatically created for all enrolled students</li>
-                </ol>
+                <h4 className="font-medium text-blue-900 mb-2">YAML-Based VM Provisioning</h4>
+                <p className="text-sm text-blue-800 mb-3">
+                  Create multiple VMs for students using a YAML specification. VMs are cloned from Proxmox templates and automatically configured.
+                </p>
+                <div className="bg-white border border-blue-300 rounded p-3 text-xs font-mono">
+                  <pre className="text-gray-800">
+{`---
+names:
+- student1
+- student2
+environments:
+  - ubuntu_lab:
+      amount: 1
+      template: "ubuntu-22.04-template"
+      type: "qemu"
+      connection_type: "ssh"
+      ssh_username: "ubuntu"
+      ssh_password: "changeme"
+class: "CS302"
+node: "pve1"`}
+                  </pre>
+                </div>
               </div>
 
               {systemStats && systemStats.environments.total > 0 && (
@@ -1087,6 +1207,140 @@ export const AdminDashboard: React.FC = () => {
               disabled={!enrollForm.courseId || !enrollForm.usernames.trim()}
             >
               Enroll Students
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* YAML Provisioning Modal */}
+      <Modal
+        isOpen={showYAMLModal}
+        onClose={() => {
+          setShowYAMLModal(false);
+          setYamlContent('');
+        }}
+        title="Provision VMs from YAML"
+        size="xl"
+      >
+        <div className="space-y-4">
+          <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-3">
+            <p className="text-sm text-yellow-800">
+              <strong>Note:</strong> This will clone VMs from Proxmox templates and may take several minutes.
+              Ensure all students and the course exist before provisioning.
+            </p>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              YAML Specification
+            </label>
+            <textarea
+              value={yamlContent}
+              onChange={(e) => setYamlContent(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-unr-blue focus:border-unr-blue font-mono text-sm"
+              rows={16}
+              placeholder={`---
+names:
+- student1
+- student2
+environments:
+  - ubuntu_lab:
+      amount: 1
+      template: "ubuntu-22.04-template"
+      type: "qemu"
+      connection_type: "ssh"
+      ssh_username: "ubuntu"
+      ssh_password: "changeme"
+class: "CS302"
+node: "pve1"`}
+            />
+          </div>
+
+          <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+            <h4 className="text-sm font-medium text-blue-900 mb-2">YAML Format:</h4>
+            <ul className="text-xs text-blue-800 space-y-1">
+              <li><strong>names:</strong> List of student usernames</li>
+              <li><strong>environments:</strong> List of environment configurations</li>
+              <li><strong>template:</strong> Name of Proxmox template to clone</li>
+              <li><strong>type:</strong> "qemu" for VMs or "lxc" for containers</li>
+              <li><strong>connection_type:</strong> "ssh" or "vnc"</li>
+              <li><strong>class:</strong> Course name (must exist)</li>
+              <li><strong>node:</strong> Proxmox node name</li>
+            </ul>
+          </div>
+
+          <div className="flex justify-end space-x-3 pt-4">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setShowYAMLModal(false);
+                setYamlContent('');
+              }}
+              disabled={isProvisioning}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              onClick={handleYAMLProvisioning}
+              disabled={!yamlContent.trim() || isProvisioning}
+            >
+              {isProvisioning ? 'Provisioning...' : 'Provision VMs'}
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Bulk User Creation Modal */}
+      <Modal
+        isOpen={showBulkUserModal}
+        onClose={() => {
+          setShowBulkUserModal(false);
+          setBulkUserInput('');
+        }}
+        title="Bulk Create Users"
+        size="lg"
+      >
+        <div className="space-y-4">
+          <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+            <h4 className="text-sm font-medium text-blue-900 mb-2">CSV Format (one user per line):</h4>
+            <p className="text-xs text-blue-800 font-mono">username,email,first_name,last_name,role</p>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              User Data (CSV)
+            </label>
+            <textarea
+              value={bulkUserInput}
+              onChange={(e) => setBulkUserInput(e.target.value)}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-unr-blue focus:border-unr-blue font-mono text-sm"
+              rows={10}
+              placeholder={`jsmith,jsmith@example.com,John,Smith,student
+jdoe,jdoe@example.com,Jane,Doe,student
+profx,profx@example.com,Professor,Xavier,instructor`}
+            />
+            <p className="text-xs text-gray-500 mt-1">
+              Role can be: student, instructor, or admin (defaults to student if omitted)
+            </p>
+          </div>
+
+          <div className="flex justify-end space-x-3 pt-4">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setShowBulkUserModal(false);
+                setBulkUserInput('');
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              onClick={handleBulkUserCreation}
+              disabled={!bulkUserInput.trim()}
+            >
+              Create Users
             </Button>
           </div>
         </div>

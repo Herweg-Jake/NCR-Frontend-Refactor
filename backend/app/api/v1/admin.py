@@ -1,13 +1,16 @@
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, BackgroundTasks
 from sqlalchemy.orm import Session
 from sqlalchemy import func
-from typing import List, Optional
+from typing import List, Optional, Dict, Any
 from app.database import get_db
 from app.database.models import User, Environment, EnvironmentStatus, Course, Enrollment, UserRole
 from app.core.csrf import verify_csrf_token
 from app.config import settings
 from proxmoxer import ProxmoxAPI
 import logging
+import yaml
+import time
+import asyncio
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -772,4 +775,454 @@ async def get_system_stats(
             "stopped": stopped_environments
         },
         "proxmox": proxmox_stats
+    }
+
+# Helper function to get next available VMID
+def get_next_vmid(proxmox, node: str) -> int:
+    """Get the next available VMID on a Proxmox node"""
+    try:
+        # Get all VMs and containers
+        vms = proxmox.nodes(node).qemu.get()
+        lxcs = proxmox.nodes(node).lxc.get()
+
+        # Get all VMIDs
+        used_vmids = set()
+        for vm in vms:
+            used_vmids.add(vm['vmid'])
+        for lxc in lxcs:
+            used_vmids.add(lxc['vmid'])
+
+        # Find next available VMID starting from 100
+        next_vmid = 100
+        while next_vmid in used_vmids:
+            next_vmid += 1
+
+        return next_vmid
+    except Exception as e:
+        logger.error(f"Error getting next VMID: {e}")
+        raise
+
+# Helper function to clone a VM from template
+def clone_vm_from_template(proxmox, node: str, template_vmid: int, new_vmid: int, new_name: str, vm_type: str = "qemu") -> bool:
+    """Clone a VM or container from a template"""
+    try:
+        logger.info(f"Cloning {vm_type} template {template_vmid} to new VM {new_vmid} with name '{new_name}' on node {node}")
+
+        if vm_type == "lxc":
+            # Clone LXC container
+            proxmox.nodes(node).lxc(template_vmid).clone.post(
+                newid=new_vmid,
+                hostname=new_name,
+                full=1  # Full clone
+            )
+        else:
+            # Clone QEMU VM
+            proxmox.nodes(node).qemu(template_vmid).clone.post(
+                newid=new_vmid,
+                name=new_name,
+                full=1  # Full clone
+            )
+
+        logger.info(f"Clone task started for VM {new_vmid}")
+        return True
+    except Exception as e:
+        logger.error(f"Error cloning VM: {e}")
+        raise
+
+# Helper function to wait for VM clone to complete
+def wait_for_clone_completion(proxmox, node: str, vmid: int, vm_type: str = "qemu", timeout: int = 300) -> bool:
+    """Wait for a VM clone operation to complete"""
+    try:
+        start_time = time.time()
+        logger.info(f"Waiting for clone completion of VM {vmid} (timeout: {timeout}s)")
+
+        while time.time() - start_time < timeout:
+            try:
+                # Check if VM exists and is not locked
+                if vm_type == "lxc":
+                    status = proxmox.nodes(node).lxc(vmid).status.current.get()
+                else:
+                    status = proxmox.nodes(node).qemu(vmid).status.current.get()
+
+                # If we can get status and there's no lock, clone is complete
+                if 'lock' not in status or not status['lock']:
+                    logger.info(f"Clone of VM {vmid} completed successfully")
+                    return True
+
+                logger.debug(f"VM {vmid} still locked: {status.get('lock', 'unknown')}")
+            except Exception as e:
+                logger.debug(f"VM {vmid} not ready yet: {e}")
+
+            time.sleep(5)
+
+        logger.error(f"Timeout waiting for VM {vmid} clone to complete")
+        return False
+    except Exception as e:
+        logger.error(f"Error waiting for clone completion: {e}")
+        return False
+
+# Helper function to start a VM
+def start_vm(proxmox, node: str, vmid: int, vm_type: str = "qemu") -> bool:
+    """Start a VM or container"""
+    try:
+        logger.info(f"Starting {vm_type} VM {vmid} on node {node}")
+
+        if vm_type == "lxc":
+            proxmox.nodes(node).lxc(vmid).status.start.post()
+        else:
+            proxmox.nodes(node).qemu(vmid).status.start.post()
+
+        logger.info(f"VM {vmid} start command sent")
+        return True
+    except Exception as e:
+        logger.error(f"Error starting VM {vmid}: {e}")
+        return False
+
+# Helper function to get VM IP address
+def get_vm_ip_address(proxmox, node: str, vmid: int, vm_type: str = "qemu", timeout: int = 120) -> Optional[str]:
+    """Get the IP address of a VM using Proxmox guest agent"""
+    try:
+        start_time = time.time()
+        logger.info(f"Waiting for IP address of VM {vmid} (timeout: {timeout}s)")
+
+        while time.time() - start_time < timeout:
+            try:
+                if vm_type == "lxc":
+                    # For LXC, get network interfaces
+                    interfaces = proxmox.nodes(node).lxc(vmid).interfaces.get()
+                    for interface in interfaces:
+                        if interface['name'] != 'lo':
+                            # Get first non-loopback IP
+                            if 'inet' in interface:
+                                ip = interface['inet'].split('/')[0]
+                                logger.info(f"Found IP address for VM {vmid}: {ip}")
+                                return ip
+                else:
+                    # For QEMU, try guest agent
+                    try:
+                        network_info = proxmox.nodes(node).qemu(vmid).agent.get('network-get-interfaces')
+                        if network_info and 'result' in network_info:
+                            for interface in network_info['result']:
+                                if interface.get('name') != 'lo':
+                                    for ip_info in interface.get('ip-addresses', []):
+                                        if ip_info.get('ip-address-type') == 'ipv4':
+                                            ip = ip_info.get('ip-address')
+                                            if ip and not ip.startswith('127.'):
+                                                logger.info(f"Found IP address for VM {vmid}: {ip}")
+                                                return ip
+                    except Exception as agent_err:
+                        logger.debug(f"Guest agent not ready for VM {vmid}: {agent_err}")
+            except Exception as e:
+                logger.debug(f"Error getting IP for VM {vmid}: {e}")
+
+            time.sleep(5)
+
+        logger.warning(f"Timeout waiting for IP address of VM {vmid}")
+        return None
+    except Exception as e:
+        logger.error(f"Error getting VM IP address: {e}")
+        return None
+
+# Bulk VM provisioning from YAML
+@router.post("/admin/provision-yaml", dependencies=[Depends(verify_csrf_token)])
+async def provision_vms_from_yaml(
+    request: Request,
+    data: dict,
+    db: Session = Depends(get_db)
+):
+    """
+    Provision VMs from YAML specification
+
+    Expected YAML format:
+    ---
+    names:
+    - student1
+    - student2
+    environments:
+      - env_name:
+          amount: 1
+          template: "template-name"
+          type: "qemu"  # or "lxc"
+          connection_type: "ssh"  # or "vnc"
+          ssh_username: "ubuntu"  # if ssh
+          ssh_password: "password"  # if ssh
+    class: "CS301"
+    node: "pve1"
+    """
+    admin = await authenticate_admin(request, db)
+
+    # Check if Proxmox is configured
+    if not proxmox_conn.is_configured():
+        raise HTTPException(
+            status_code=503,
+            detail="Proxmox is not configured. Please set PVE_HOST, PVE_USER, and PVE_PASSWORD."
+        )
+
+    # Parse YAML
+    yaml_content = data.get("yaml_content")
+    if not yaml_content:
+        raise HTTPException(status_code=400, detail="yaml_content is required")
+
+    try:
+        spec = yaml.safe_load(yaml_content)
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Invalid YAML: {str(e)}")
+
+    # Validate required fields
+    if not spec.get('names'):
+        raise HTTPException(status_code=400, detail="'names' field is required in YAML")
+    if not spec.get('environments'):
+        raise HTTPException(status_code=400, detail="'environments' field is required in YAML")
+    if not spec.get('class'):
+        raise HTTPException(status_code=400, detail="'class' field is required in YAML")
+    if not spec.get('node'):
+        raise HTTPException(status_code=400, detail="'node' field is required in YAML")
+
+    student_usernames = spec['names']
+    environments_config = spec['environments']
+    course_name = spec['class']
+    node = spec['node']
+
+    # Find course
+    course = db.query(Course).filter(Course.course_name == course_name).first()
+    if not course:
+        raise HTTPException(status_code=404, detail=f"Course '{course_name}' not found")
+
+    # Validate all students exist
+    students = []
+    for username in student_usernames:
+        user = db.query(User).filter(User.username == username).first()
+        if not user:
+            raise HTTPException(status_code=404, detail=f"User '{username}' not found")
+        students.append(user)
+
+    # Get Proxmox API connection
+    proxmox = proxmox_conn.api
+
+    # Track provisioning results
+    results = {
+        "total_vms": 0,
+        "successful": 0,
+        "failed": 0,
+        "errors": [],
+        "created_environments": []
+    }
+
+    # Process each environment configuration
+    for env_config in environments_config:
+        # Each environment is a dict with one key (the environment name)
+        for env_name, env_settings in env_config.items():
+            template_name = env_settings.get('template')
+            amount = env_settings.get('amount', 1)
+            vm_type = env_settings.get('type', 'qemu')
+            connection_type = env_settings.get('connection_type', 'vnc')
+            ssh_username = env_settings.get('ssh_username')
+            ssh_password = env_settings.get('ssh_password')
+
+            if not template_name:
+                results['errors'].append(f"No template specified for environment '{env_name}'")
+                continue
+
+            # Find template VMID
+            template_vmid = None
+            try:
+                if vm_type == "lxc":
+                    containers = proxmox.nodes(node).lxc.get()
+                    for container in containers:
+                        if container.get('name') == template_name and container.get('template') == 1:
+                            template_vmid = container['vmid']
+                            break
+                else:
+                    vms = proxmox.nodes(node).qemu.get()
+                    for vm in vms:
+                        if vm.get('name') == template_name and vm.get('template') == 1:
+                            template_vmid = vm['vmid']
+                            break
+
+                if not template_vmid:
+                    results['errors'].append(f"Template '{template_name}' not found on node '{node}'")
+                    continue
+            except Exception as e:
+                results['errors'].append(f"Error finding template '{template_name}': {str(e)}")
+                continue
+
+            # Create VMs for each student
+            for student in students:
+                for i in range(amount):
+                    results['total_vms'] += 1
+
+                    # Generate VM name
+                    instance_name = f"{env_name}"
+                    if amount > 1:
+                        instance_name = f"{env_name}-{i+1}"
+
+                    vm_display_name = f"{student.username}-{instance_name}"
+
+                    try:
+                        # Get next available VMID
+                        new_vmid = get_next_vmid(proxmox, node)
+                        logger.info(f"Creating VM for student '{student.username}': {vm_display_name} (VMID: {new_vmid})")
+
+                        # Clone template
+                        clone_vm_from_template(proxmox, node, template_vmid, new_vmid, vm_display_name, vm_type)
+
+                        # Wait for clone to complete
+                        if not wait_for_clone_completion(proxmox, node, new_vmid, vm_type):
+                            results['failed'] += 1
+                            results['errors'].append(f"Clone timeout for {vm_display_name}")
+                            continue
+
+                        # Start the VM
+                        if not start_vm(proxmox, node, new_vmid, vm_type):
+                            results['failed'] += 1
+                            results['errors'].append(f"Failed to start {vm_display_name}")
+                            # Continue anyway to create DB entry
+
+                        # Try to get IP address (with timeout)
+                        ip_address = get_vm_ip_address(proxmox, node, new_vmid, vm_type, timeout=60)
+
+                        # Create database entry
+                        new_env = Environment(
+                            student_id=student.id,
+                            course_id=course.id,
+                            instance_name=instance_name,
+                            status=EnvironmentStatus.STARTED,
+                            vm_type=vm_type,
+                            vmid=new_vmid,
+                            node=node,
+                            ip_address=ip_address,
+                            connection_type=connection_type,
+                            ssh_username=ssh_username if connection_type == 'ssh' else None,
+                            ssh_password=ssh_password if connection_type == 'ssh' else None,
+                        )
+                        db.add(new_env)
+                        db.commit()
+                        db.refresh(new_env)
+
+                        results['successful'] += 1
+                        results['created_environments'].append({
+                            "student": student.username,
+                            "environment": instance_name,
+                            "vmid": new_vmid,
+                            "ip_address": ip_address,
+                            "node": node
+                        })
+
+                        logger.info(f"Successfully created VM {vm_display_name} (VMID: {new_vmid}, IP: {ip_address})")
+
+                    except Exception as e:
+                        results['failed'] += 1
+                        error_msg = f"Error creating VM {vm_display_name}: {str(e)}"
+                        results['errors'].append(error_msg)
+                        logger.error(error_msg)
+
+    return {
+        "message": f"Provisioned {results['successful']} of {results['total_vms']} VMs",
+        "results": results
+    }
+
+# Bulk user creation from list
+@router.post("/admin/users/bulk", dependencies=[Depends(verify_csrf_token)])
+async def create_users_bulk(
+    request: Request,
+    data: dict,
+    db: Session = Depends(get_db)
+):
+    """
+    Create multiple users from a list
+
+    Expected format:
+    {
+        "users": [
+            {
+                "username": "student1",
+                "email": "student1@example.com",
+                "first_name": "First",
+                "last_name": "Last",
+                "role": "student"
+            },
+            ...
+        ]
+    }
+    """
+    admin = await authenticate_admin(request, db)
+
+    users_data = data.get("users", [])
+    if not users_data:
+        raise HTTPException(status_code=400, detail="'users' array is required")
+
+    results = {
+        "total": len(users_data),
+        "successful": 0,
+        "failed": 0,
+        "errors": [],
+        "created_users": []
+    }
+
+    for user_data in users_data:
+        username = user_data.get("username")
+        email = user_data.get("email")
+        first_name = user_data.get("first_name")
+        last_name = user_data.get("last_name")
+        role = user_data.get("role", "student")
+
+        if not username or not email or not first_name or not last_name:
+            results['failed'] += 1
+            results['errors'].append(f"Missing required fields for user entry: {user_data}")
+            continue
+
+        try:
+            # Check if username already exists
+            existing_user = db.query(User).filter(User.username == username).first()
+            if existing_user:
+                results['failed'] += 1
+                results['errors'].append(f"Username '{username}' already exists")
+                continue
+
+            # Check if email already exists
+            existing_email = db.query(User).filter(User.email == email).first()
+            if existing_email:
+                results['failed'] += 1
+                results['errors'].append(f"Email '{email}' already in use")
+                continue
+
+            # Convert role string to UserRole enum
+            try:
+                user_role = UserRole[role.upper()]
+            except KeyError:
+                results['failed'] += 1
+                results['errors'].append(f"Invalid role '{role}' for user '{username}'")
+                continue
+
+            # Create new user
+            new_user = User(
+                username=username,
+                email=email,
+                first_name=first_name,
+                last_name=last_name,
+                role=user_role,
+                password="changeme123",  # Default password
+                is_active=True
+            )
+
+            db.add(new_user)
+            db.commit()
+            db.refresh(new_user)
+
+            results['successful'] += 1
+            results['created_users'].append({
+                "id": new_user.id,
+                "username": new_user.username,
+                "email": new_user.email,
+                "role": new_user.role.value
+            })
+
+        except Exception as e:
+            results['failed'] += 1
+            results['errors'].append(f"Error creating user '{username}': {str(e)}")
+            db.rollback()
+
+    return {
+        "message": f"Created {results['successful']} of {results['total']} users",
+        "results": results
     }
