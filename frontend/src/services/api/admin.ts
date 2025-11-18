@@ -168,6 +168,51 @@ class AdminService {
     return apiClient.post('/admin/provision-vms', data);
   }
 
+  // YAML-based VM provisioning
+  async provisionVMsFromYAML(yamlContent: string): Promise<{
+    message: string;
+    results: {
+      total_vms: number;
+      successful: number;
+      failed: number;
+      errors: string[];
+      created_environments: Array<{
+        student: string;
+        environment: string;
+        vmid: number;
+        ip_address: string | null;
+        node: string;
+      }>;
+    };
+  }> {
+    return apiClient.post('/admin/provision-yaml', { yaml_content: yamlContent });
+  }
+
+  // Bulk user creation
+  async createUsersBulk(users: Array<{
+    username: string;
+    email: string;
+    first_name: string;
+    last_name: string;
+    role: string;
+  }>): Promise<{
+    message: string;
+    results: {
+      total: number;
+      successful: number;
+      failed: number;
+      errors: string[];
+      created_users: Array<{
+        id: number;
+        username: string;
+        email: string;
+        role: string;
+      }>;
+    };
+  }> {
+    return apiClient.post('/admin/users/bulk', { users });
+  }
+
   // Instructor management (if needed)
   async getInstructors(): Promise<Instructor[]> {
     const users = await this.getAllUsers('instructor');
