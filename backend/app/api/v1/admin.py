@@ -11,6 +11,7 @@ import logging
 import yaml
 import time
 import asyncio
+import re
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -778,7 +779,7 @@ async def get_system_stats(
     }
 
 # Helper function to get next available VMID
-def get_next_vmid(proxmox, node: str) -> int:
+def get_next_vmid(proxmox, node: str, start_vmid: int = 100, max_vmid: int = 999999) -> int:
     """Get the next available VMID on a Proxmox node"""
     try:
         # Get all VMs and containers
@@ -792,15 +793,47 @@ def get_next_vmid(proxmox, node: str) -> int:
         for lxc in lxcs:
             used_vmids.add(lxc['vmid'])
 
-        # Find next available VMID starting from 100
-        next_vmid = 100
+        logger.info(f"Found {len(used_vmids)} existing VMs/containers on node {node}")
+        logger.debug(f"Used VMIDs: {sorted(used_vmids)[:20]}...")  # Show first 20
+
+        # Find next available VMID starting from start_vmid
+        next_vmid = start_vmid
         while next_vmid in used_vmids:
             next_vmid += 1
+            if next_vmid > max_vmid:
+                raise ValueError(f"No available VMID found between {start_vmid} and {max_vmid}")
 
+        logger.info(f"Selected next available VMID: {next_vmid}")
         return next_vmid
     except Exception as e:
         logger.error(f"Error getting next VMID: {e}")
         raise
+
+# Helper function to sanitize hostname for DNS compliance
+def sanitize_hostname(hostname: str) -> str:
+    """
+    Sanitize hostname to comply with DNS naming rules:
+    - Only lowercase letters, numbers, and hyphens
+    - Cannot start or end with hyphen
+    - Max 63 characters per label
+    """
+    # Convert to lowercase
+    hostname = hostname.lower()
+
+    # Replace underscores and other invalid characters with hyphens
+    hostname = re.sub(r'[^a-z0-9-]', '-', hostname)
+
+    # Remove consecutive hyphens
+    hostname = re.sub(r'-+', '-', hostname)
+
+    # Remove leading/trailing hyphens
+    hostname = hostname.strip('-')
+
+    # Truncate to 63 characters
+    if len(hostname) > 63:
+        hostname = hostname[:63].rstrip('-')
+
+    return hostname
 
 # Helper function to clone a VM from template
 def clone_vm_from_template(proxmox, node: str, template_vmid: int, new_vmid: int, new_name: str, vm_type: str = "qemu") -> bool:
@@ -809,14 +842,16 @@ def clone_vm_from_template(proxmox, node: str, template_vmid: int, new_vmid: int
         logger.info(f"Cloning {vm_type} template {template_vmid} to new VM {new_vmid} with name '{new_name}' on node {node}")
 
         if vm_type == "lxc":
-            # Clone LXC container
+            # Clone LXC container - hostname must be DNS-compliant
+            sanitized_name = sanitize_hostname(new_name)
+            logger.info(f"Sanitized hostname for LXC: '{new_name}' -> '{sanitized_name}'")
             proxmox.nodes(node).lxc(template_vmid).clone.post(
                 newid=new_vmid,
-                hostname=new_name,
+                hostname=sanitized_name,
                 full=1  # Full clone
             )
         else:
-            # Clone QEMU VM
+            # Clone QEMU VM - name can be more flexible
             proxmox.nodes(node).qemu(template_vmid).clone.post(
                 newid=new_vmid,
                 name=new_name,
