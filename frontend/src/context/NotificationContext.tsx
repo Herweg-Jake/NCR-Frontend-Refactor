@@ -8,9 +8,18 @@ export interface Notification {
   duration?: number;
 }
 
+// Alternative notification format for backward compatibility
+export interface NotificationWithTitle {
+  type: 'success' | 'error' | 'warning' | 'info';
+  title?: string;
+  message?: string;
+  duration?: number;
+}
+
 interface NotificationContextType {
   notifications: Notification[];
   showNotification: (notification: Omit<Notification, 'id'>) => void;
+  addNotification: (notification: NotificationWithTitle) => void;
   removeNotification: (id: string) => void;
   clearNotifications: () => void;
 }
@@ -50,6 +59,18 @@ export const NotificationProvider: React.FC<NotificationProviderProps> = ({ chil
     }
   }, []);
 
+  // Alias for backward compatibility with different parameter names
+  const addNotification = useCallback((notification: NotificationWithTitle) => {
+    // Convert title/message format to message/description format
+    const standardNotification: Omit<Notification, 'id'> = {
+      type: notification.type,
+      message: notification.title || notification.message || '',
+      description: notification.title ? notification.message : undefined,
+      duration: notification.duration,
+    };
+    showNotification(standardNotification);
+  }, [showNotification]);
+
   const removeNotification = useCallback((id: string) => {
     setNotifications(prev => prev.filter(n => n.id !== id));
   }, []);
@@ -61,6 +82,7 @@ export const NotificationProvider: React.FC<NotificationProviderProps> = ({ chil
   const value: NotificationContextType = {
     notifications,
     showNotification,
+    addNotification,
     removeNotification,
     clearNotifications,
   };
