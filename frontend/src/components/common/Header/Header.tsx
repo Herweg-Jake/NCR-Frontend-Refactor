@@ -4,6 +4,7 @@ import { useAuth } from '@/context/AuthContext';
 import { useWebSocket } from '@/context/WebSocketContext';
 import { Wifi, WifiOff, LogOut, User, Shield, GraduationCap } from 'lucide-react';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
+import { NotificationBell } from '@/components/common/NotificationBell';
 
 export const Header: React.FC = () => {
   const { user, isAdmin, isInstructor, logout } = useAuth();
@@ -46,6 +47,9 @@ export const Header: React.FC = () => {
 
             {/* Theme Toggle */}
             <ThemeToggle />
+
+            {/* Notifications */}
+            <NotificationBell />
 
             {/* User Info */}
             {user && (

@@ -11,8 +11,10 @@ import { LoadingSpinner } from '@/components/common/LoadingSpinner/LoadingSpinne
 // Lazy load pages for better performance
 const LoginPage = lazy(() => import('@/pages/login/Login').then(m => ({ default: m.LoginPage })));
 const StudentDashboard = lazy(() => import('@/pages/dashboard/StudentDashboard').then(m => ({ default: m.StudentDashboard })));
-const InstructorDashboard = lazy(() => import('@/pages/dashboard/InstructorDashboard').then(m => ({ default: m.InstructorDashboard })));
+const InstructorDashboard = lazy(() => import('@/pages/instructor/InstructorDashboard').then(m => ({ default: m.InstructorDashboard })));
 const AdminDashboard = lazy(() => import('@/pages/dashboard/AdminDashboard').then(m => ({ default: m.AdminDashboard })));
+const AssignmentList = lazy(() => import('@/pages/assignments/AssignmentList').then(m => ({ default: m.AssignmentList })));
+const MonitoringDashboard = lazy(() => import('@/pages/monitoring/MonitoringDashboard').then(m => ({ default: m.MonitoringDashboard })));
 
 // Create a query client
 const queryClient = new QueryClient({
@@ -112,6 +114,26 @@ function App() {
                     element={
                       <ProtectedRoute requiredRole="instructor">
                         <InstructorDashboard />
+                      </ProtectedRoute>
+                    }
+                  />
+
+                  {/* Protected Assignments Routes */}
+                  <Route
+                    path="/assignments/*"
+                    element={
+                      <ProtectedRoute>
+                        <AssignmentList />
+                      </ProtectedRoute>
+                    }
+                  />
+
+                  {/* Protected Monitoring Routes (Admin/Instructor) */}
+                  <Route
+                    path="/monitoring/*"
+                    element={
+                      <ProtectedRoute requiredRole="instructor">
+                        <MonitoringDashboard />
                       </ProtectedRoute>
                     }
                   />
