@@ -10,9 +10,13 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 # Import all API routers
-from app.api.v1 import auth, auth_dev, vm, vm_operations, instructor_vm, admin, websocket, ssh_websocket
+from app.api.v1 import (
+    auth, auth_dev, vm, vm_operations, instructor_vm, admin,
+    websocket, ssh_websocket, assignments, monitoring
+)
 from app.config import settings
 from app.database import engine, Base
+from app.core.rate_limiting import RateLimitMiddleware
 
 @asynccontextmanager
 async def lifespan(_application: FastAPI) -> AsyncGenerator:
@@ -55,6 +59,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Add rate limiting middleware (Phase 2 Security)
+app.add_middleware(RateLimitMiddleware, requests_per_minute=100, requests_per_hour=1000)
+
 
 # Health check endpoint
 @app.get("/health")
@@ -81,6 +88,12 @@ app.include_router(admin.router, prefix="/api/v1/admin", tags=["Admin"])
 app.include_router(websocket.router, prefix="/api/v1", tags=["WebSocket"])
 app.include_router(ssh_websocket.router, prefix="/api/v1", tags=["SSH WebSocket"])
 
+# Phase 2: Assignment Management
+app.include_router(assignments.router, prefix="/api/v1", tags=["Assignments"])
+
+# Phase 2: Monitoring and Metrics
+app.include_router(monitoring.router, prefix="/api/v1/monitoring", tags=["Monitoring"])
+
 
 # Root endpoint
 @app.get("/")
@@ -95,8 +108,11 @@ async def root():
             "docs": "/docs",
             "auth": "/api/v1/auth",
             "vms": "/api/v1/vm",
+            "assignments": "/api/v1/assignments",
+            "monitoring": "/api/v1/monitoring",
             "websocket": "/api/v1/ws"
-        }
+        },
+        "phase": "2"
     }
 
 
