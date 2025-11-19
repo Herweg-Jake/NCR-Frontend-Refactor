@@ -1,4 +1,5 @@
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Table, Enum
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Table, Enum, Text, Numeric, TIMESTAMP
+from sqlalchemy.dialects.postgresql import JSONB, INET
 from sqlalchemy.orm import relationship, declarative_base
 from sqlalchemy.sql import func
 import enum
@@ -89,3 +90,286 @@ class Environment(Base):
 
     student = relationship("User", back_populates="environments")
     course = relationship("Course", back_populates="environments")
+
+
+# ============================================================================
+# PHASE 2 MODELS - Assignments and Grading
+# ============================================================================
+
+class Assignment(Base):
+    __tablename__ = "assignments"
+
+    id = Column(Integer, primary_key=True, index=True)
+    course_id = Column(Integer, ForeignKey("courses.id", ondelete="CASCADE"), nullable=False)
+    title = Column(String(255), nullable=False)
+    description = Column(Text)
+    instructions = Column(Text)
+    due_date = Column(DateTime)
+    max_points = Column(Integer, default=100)
+    created_by = Column(Integer, ForeignKey("users.id"), nullable=False)
+    created_date = Column(DateTime, default=func.now())
+    updated_date = Column(DateTime, default=func.now(), onupdate=func.now())
+    is_published = Column(Boolean, default=False)
+    allow_late_submission = Column(Boolean, default=False)
+    late_penalty_percent = Column(Integer, default=0)
+
+    # Relationships
+    course = relationship("Course")
+    creator = relationship("User", foreign_keys=[created_by])
+    tasks = relationship("AssignmentTask", back_populates="assignment", cascade="all, delete-orphan")
+    submissions = relationship("Submission", back_populates="assignment", cascade="all, delete-orphan")
+
+
+class AssignmentTask(Base):
+    __tablename__ = "assignment_tasks"
+
+    id = Column(Integer, primary_key=True, index=True)
+    assignment_id = Column(Integer, ForeignKey("assignments.id", ondelete="CASCADE"), nullable=False)
+    task_order = Column(Integer, nullable=False)
+    title = Column(String(255), nullable=False)
+    description = Column(Text)
+    points = Column(Integer, default=0)
+    is_required = Column(Boolean, default=True)
+    validation_script = Column(Text)
+    created_date = Column(DateTime, default=func.now())
+
+    # Relationships
+    assignment = relationship("Assignment", back_populates="tasks")
+
+
+class Submission(Base):
+    __tablename__ = "submissions"
+
+    id = Column(Integer, primary_key=True, index=True)
+    assignment_id = Column(Integer, ForeignKey("assignments.id", ondelete="CASCADE"), nullable=False)
+    student_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    submitted_date = Column(DateTime, default=func.now())
+    submission_data = Column(JSONB)
+    files_uploaded = Column(JSONB)
+    is_late = Column(Boolean, default=False)
+    status = Column(String(20), default='submitted')  # submitted, graded, returned
+
+    # Relationships
+    assignment = relationship("Assignment", back_populates="submissions")
+    student = relationship("User")
+    grade = relationship("Grade", back_populates="submission", uselist=False, cascade="all, delete-orphan")
+
+
+class Grade(Base):
+    __tablename__ = "grades"
+
+    id = Column(Integer, primary_key=True, index=True)
+    submission_id = Column(Integer, ForeignKey("submissions.id", ondelete="CASCADE"), nullable=False, unique=True)
+    graded_by = Column(Integer, ForeignKey("users.id"))
+    points_earned = Column(Numeric(5, 2), nullable=False)
+    max_points = Column(Integer, nullable=False)
+    # percentage is calculated in database as generated column
+    feedback = Column(Text)
+    graded_date = Column(DateTime, default=func.now())
+    is_auto_graded = Column(Boolean, default=False)
+
+    # Relationships
+    submission = relationship("Submission", back_populates="grade")
+    grader = relationship("User")
+
+    @property
+    def percentage(self):
+        """Calculate percentage grade"""
+        if self.max_points > 0:
+            return (float(self.points_earned) / self.max_points) * 100
+        return 0.0
+
+
+# ============================================================================
+# PHASE 2 MODELS - Monitoring and Alerting
+# ============================================================================
+
+class Metric(Base):
+    __tablename__ = "metrics"
+
+    id = Column(Integer, primary_key=True, index=True)
+    metric_type = Column(String(50), nullable=False)  # vm_status, api_response, resource_usage, user_activity
+    entity_id = Column(Integer)
+    entity_type = Column(String(50))  # vm, user, course, system
+    metric_name = Column(String(100), nullable=False)
+    metric_value = Column(Numeric)
+    metric_unit = Column(String(20))  # percent, bytes, seconds, count
+    metadata = Column(JSONB)
+    timestamp = Column(DateTime, default=func.now(), index=True)
+
+
+class AlertRule(Base):
+    __tablename__ = "alert_rules"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(255), nullable=False)
+    description = Column(Text)
+    metric_type = Column(String(50), nullable=False)
+    metric_name = Column(String(100))
+    condition = Column(String(255), nullable=False)  # e.g., 'value > 90'
+    threshold = Column(Numeric)
+    severity = Column(String(20), default='warning')  # info, warning, critical
+    notification_channels = Column(JSONB)  # ['email', 'webhook', 'dashboard']
+    notification_config = Column(JSONB)
+    is_active = Column(Boolean, default=True)
+    cooldown_minutes = Column(Integer, default=60)
+    created_by = Column(Integer, ForeignKey("users.id"))
+    created_date = Column(DateTime, default=func.now())
+    updated_date = Column(DateTime, default=func.now(), onupdate=func.now())
+
+    # Relationships
+    creator = relationship("User")
+    alerts = relationship("Alert", back_populates="rule")
+
+
+class Alert(Base):
+    __tablename__ = "alerts"
+
+    id = Column(Integer, primary_key=True, index=True)
+    rule_id = Column(Integer, ForeignKey("alert_rules.id", ondelete="SET NULL"))
+    entity_id = Column(Integer)
+    entity_type = Column(String(50))
+    severity = Column(String(20), nullable=False)
+    message = Column(Text, nullable=False)
+    details = Column(JSONB)
+    triggered_date = Column(DateTime, default=func.now())
+    resolved_date = Column(DateTime)
+    is_acknowledged = Column(Boolean, default=False)
+    acknowledged_by = Column(Integer, ForeignKey("users.id"))
+    acknowledged_date = Column(DateTime)
+    status = Column(String(20), default='active')  # active, acknowledged, resolved
+
+    # Relationships
+    rule = relationship("AlertRule", back_populates="alerts")
+    acknowledger = relationship("User")
+
+
+# ============================================================================
+# PHASE 2 MODELS - Audit Logging
+# ============================================================================
+
+class AuditLog(Base):
+    __tablename__ = "audit_logs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+    username = Column(String(255))  # Denormalized for historical record
+    action = Column(String(100), nullable=False)
+    resource_type = Column(String(50))
+    resource_id = Column(Integer)
+    resource_name = Column(String(255))
+    details = Column(JSONB)
+    ip_address = Column(INET)
+    user_agent = Column(Text)
+    success = Column(Boolean, default=True)
+    error_message = Column(Text)
+    timestamp = Column(DateTime, default=func.now(), index=True)
+
+    # Relationships
+    user = relationship("User")
+
+
+# ============================================================================
+# PHASE 2 MODELS - Additional Features
+# ============================================================================
+
+class VMSnapshot(Base):
+    __tablename__ = "vm_snapshots"
+
+    id = Column(Integer, primary_key=True, index=True)
+    environment_id = Column(Integer, ForeignKey("environments.id", ondelete="CASCADE"), nullable=False)
+    snapshot_name = Column(String(255), nullable=False)
+    description = Column(Text)
+    proxmox_snapshot_name = Column(String(255))
+    created_by = Column(Integer, ForeignKey("users.id"), nullable=False)
+    created_date = Column(DateTime, default=func.now())
+    size_bytes = Column(Integer)
+    is_automatic = Column(Boolean, default=False)
+    retention_days = Column(Integer)
+
+    # Relationships
+    environment = relationship("Environment")
+    creator = relationship("User")
+
+
+class StudentActivity(Base):
+    __tablename__ = "student_activity"
+
+    id = Column(Integer, primary_key=True, index=True)
+    student_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    course_id = Column(Integer, ForeignKey("courses.id", ondelete="CASCADE"), nullable=False)
+    environment_id = Column(Integer, ForeignKey("environments.id", ondelete="CASCADE"))
+    activity_type = Column(String(50), nullable=False)  # vm_start, vm_stop, console_access, assignment_submit
+    activity_data = Column(JSONB)
+    duration_seconds = Column(Integer)
+    timestamp = Column(DateTime, default=func.now(), index=True)
+
+    # Relationships
+    student = relationship("User")
+    course = relationship("Course")
+    environment = relationship("Environment")
+
+
+class Notification(Base):
+    __tablename__ = "notifications"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    notification_type = Column(String(50), nullable=False)  # assignment_due, vm_ready, grade_posted, alert
+    title = Column(String(255), nullable=False)
+    message = Column(Text, nullable=False)
+    related_type = Column(String(50))  # assignment, vm, grade
+    related_id = Column(Integer)
+    is_read = Column(Boolean, default=False)
+    read_date = Column(DateTime)
+    created_date = Column(DateTime, default=func.now())
+    expires_date = Column(DateTime)
+
+    # Relationships
+    user = relationship("User")
+
+
+class RateLimit(Base):
+    __tablename__ = "rate_limits"
+
+    id = Column(Integer, primary_key=True, index=True)
+    identifier = Column(String(255), nullable=False)  # IP address or user ID
+    endpoint = Column(String(255), nullable=False)
+    request_count = Column(Integer, default=1)
+    window_start = Column(DateTime, default=func.now())
+
+
+class APIKey(Base):
+    __tablename__ = "api_keys"
+
+    id = Column(Integer, primary_key=True, index=True)
+    key_hash = Column(String(255), nullable=False, unique=True)
+    key_prefix = Column(String(20), nullable=False)
+    name = Column(String(255), nullable=False)
+    description = Column(Text)
+    created_by = Column(Integer, ForeignKey("users.id"), nullable=False)
+    created_date = Column(DateTime, default=func.now())
+    last_used_date = Column(DateTime)
+    expires_date = Column(DateTime)
+    is_active = Column(Boolean, default=True)
+    permissions = Column(JSONB)
+    rate_limit = Column(Integer, default=1000)
+
+    # Relationships
+    creator = relationship("User")
+
+
+class SystemSetting(Base):
+    __tablename__ = "system_settings"
+
+    id = Column(Integer, primary_key=True, index=True)
+    setting_key = Column(String(100), nullable=False, unique=True)
+    setting_value = Column(JSONB, nullable=False)
+    description = Column(Text)
+    category = Column(String(50))  # security, monitoring, notifications
+    is_public = Column(Boolean, default=False)
+    updated_by = Column(Integer, ForeignKey("users.id"))
+    updated_date = Column(DateTime, default=func.now(), onupdate=func.now())
+
+    # Relationships
+    updater = relationship("User")
