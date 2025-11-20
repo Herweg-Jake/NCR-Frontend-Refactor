@@ -247,7 +247,7 @@ async def get_metrics_history(
             "metric_name": m.metric_name,
             "value": float(m.metric_value) if m.metric_value else None,
             "unit": m.metric_unit,
-            "metadata": m.metadata
+            "metadata": m.metric_metadata
         } for m in metrics]
     }
 

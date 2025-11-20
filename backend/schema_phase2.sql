@@ -84,7 +84,7 @@ CREATE TABLE IF NOT EXISTS metrics (
     metric_name VARCHAR(100) NOT NULL,
     metric_value NUMERIC,
     metric_unit VARCHAR(20), -- 'percent', 'bytes', 'seconds', 'count'
-    metadata JSONB,
+    metric_metadata JSONB, -- Renamed from 'metadata' (reserved in SQLAlchemy)
     timestamp TIMESTAMP DEFAULT NOW()
 );
 

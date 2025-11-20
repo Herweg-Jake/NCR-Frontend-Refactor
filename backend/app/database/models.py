@@ -194,7 +194,7 @@ class Metric(Base):
     metric_name = Column(String(100), nullable=False)
     metric_value = Column(Numeric)
     metric_unit = Column(String(20))  # percent, bytes, seconds, count
-    metadata = Column(JSONB)
+    metric_metadata = Column(JSONB)  # Renamed from 'metadata' (reserved in SQLAlchemy)
     timestamp = Column(DateTime, default=func.now(), index=True)
 
 
