@@ -19,6 +19,7 @@ const AssignmentEditor = lazy(() => import('@/pages/assignments/AssignmentEditor
 const GradingDashboard = lazy(() => import('@/pages/assignments/GradingDashboard').then(m => ({ default: m.GradingDashboard })));
 const MonitoringDashboard = lazy(() => import('@/pages/monitoring/MonitoringDashboard').then(m => ({ default: m.MonitoringDashboard })));
 const UserManagement = lazy(() => import('@/pages/admin/UserManagement').then(m => ({ default: m.UserManagement })));
+const VMManagement = lazy(() => import('@/pages/admin/VMManagement').then(m => ({ default: m.VMManagement })));
 
 // Create a query client
 const queryClient = new QueryClient({
@@ -188,6 +189,14 @@ function App() {
                     element={
                       <ProtectedRoute requiredRole="admin">
                         <UserManagement />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/admin/vms"
+                    element={
+                      <ProtectedRoute requiredRole="instructor">
+                        <VMManagement />
                       </ProtectedRoute>
                     }
                   />

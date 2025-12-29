@@ -297,19 +297,40 @@ Features:
 - Sample data fallback when API unavailable
 - Export to CSV functionality
 
-### 7.5 User Management Enhancements
-- [ ] Bulk user import (CSV upload)
-- [ ] User search and filtering
+### 7.5 User Management Enhancements ✅
+- [x] Bulk user import (CSV upload) ✅
+- [x] User search and filtering ✅
 - [ ] User activity logs view
 - [ ] Password reset by admin
-- [ ] User disable/enable without delete
+- [x] User disable/enable without delete ✅
 
-### 7.6 VM Management Enhancements
-- [ ] Bulk VM operations (start/stop multiple)
+Component: `pages/admin/UserManagement.tsx`
+Features:
+- Search by name, username, email
+- Filter by role and status (active/inactive)
+- Enable/disable user toggle
+- Bulk import via CSV format
+- Export users to CSV
+- User statistics dashboard
+Route: `/admin/users`
+
+### 7.6 VM Management Enhancements ✅
+- [x] Bulk VM operations (start/stop multiple) ✅
 - [ ] VM template management UI
-- [ ] VM resource usage graphs
+- [x] VM resource usage graphs ✅
 - [ ] VM scheduling (auto start/stop)
 - [ ] VM snapshot management
+
+Component: `pages/admin/VMManagement.tsx`
+Features:
+- Course selection with VM counts
+- Bulk select and start/stop VMs
+- VM status distribution chart
+- Student usage ranking chart
+- Individual VM controls
+- VM statistics modal with usage metrics
+- Filter by status and search
+Route: `/admin/vms`
 
 ---
 
