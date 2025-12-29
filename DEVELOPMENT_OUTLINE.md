@@ -22,13 +22,13 @@ This document outlines all remaining work needed to make the Nevada Cyber Range 
 - [ ] Test all API endpoints respond correctly
 
 ### 3.2 Security Hardening - Secrets Management
-- [ ] **Remove hardcoded credentials from docker-compose.yml**
-  - Current: `POSTGRES_PASSWORD: ncr_password` hardcoded
-  - Current: `SECRET_KEY: your-secret-key-change-this` hardcoded
-  - Current: `KEYCLOAK_CLIENT_SECRET: secret` as default
-- [ ] Create proper `.env.docker` template for Docker Compose variables
-- [ ] Update docker-compose.yml to use `${VAR:-}` syntax without defaults for secrets
-- [ ] Document required environment variables for deployment
+- [x] **Remove hardcoded credentials from docker-compose.yml** ✅
+  - Fixed: Uses `${VAR:?error}` syntax requiring secrets to be set
+  - Secrets: `POSTGRES_PASSWORD`, `SECRET_KEY`, `KEYCLOAK_CLIENT_SECRET`
+- [x] Create proper `.env.docker.example` template for Docker Compose variables ✅
+- [x] Update docker-compose.yml to use `${VAR:?}` syntax for required secrets ✅
+- [x] Document required environment variables in README.md ✅
+- [x] Add root `.gitignore` to prevent committing `.env` files ✅
 
 ### 3.3 End-to-End Feature Verification
 - [ ] Test authentication flow (login, logout, token refresh)
