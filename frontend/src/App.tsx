@@ -16,6 +16,7 @@ const AdminDashboard = lazy(() => import('@/pages/dashboard/AdminDashboard').the
 const AssignmentList = lazy(() => import('@/pages/assignments/AssignmentList').then(m => ({ default: m.AssignmentList })));
 const AssignmentView = lazy(() => import('@/pages/assignments/AssignmentView').then(m => ({ default: m.AssignmentView })));
 const AssignmentEditor = lazy(() => import('@/pages/assignments/AssignmentEditor').then(m => ({ default: m.AssignmentEditor })));
+const GradingDashboard = lazy(() => import('@/pages/assignments/GradingDashboard').then(m => ({ default: m.GradingDashboard })));
 const MonitoringDashboard = lazy(() => import('@/pages/monitoring/MonitoringDashboard').then(m => ({ default: m.MonitoringDashboard })));
 
 // Create a query client
@@ -158,6 +159,14 @@ function App() {
                     element={
                       <ProtectedRoute requiredRole="instructor">
                         <AssignmentEditor />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/assignments/:id/submissions"
+                    element={
+                      <ProtectedRoute requiredRole="instructor">
+                        <GradingDashboard />
                       </ProtectedRoute>
                     }
                   />

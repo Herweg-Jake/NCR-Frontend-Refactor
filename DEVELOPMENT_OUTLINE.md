@@ -267,14 +267,18 @@ Components created:
 - [ ] Add submission editing before deadline
 - [ ] Add confirmation dialog
 
-### 7.3 Instructor Grading Interface
-- [ ] Create GradingDashboard.tsx component
-- [ ] List submissions by assignment
-- [ ] Inline viewing of submissions
-- [ ] Rubric-based grading form
-- [ ] Comment/feedback input
+### 7.3 Instructor Grading Interface ✅
+- [x] Create GradingDashboard.tsx component ✅
+- [x] List submissions by assignment with filtering ✅
+- [x] Search by student name/username ✅
+- [x] Inline grading panel ✅
+- [x] Feedback input ✅
+- [x] Export grades to CSV ✅
+- [x] Statistics dashboard (total, graded, pending, average) ✅
 - [ ] Bulk grading operations
-- [ ] Export grades (CSV)
+- [ ] Rubric-based grading
+
+Route: `/assignments/:id/submissions`
 
 ### 7.4 Enhanced Monitoring
 - [ ] Add historical metrics charts (using recharts)
