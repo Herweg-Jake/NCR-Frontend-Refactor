@@ -280,12 +280,22 @@ Components created:
 
 Route: `/assignments/:id/submissions`
 
-### 7.4 Enhanced Monitoring
-- [ ] Add historical metrics charts (using recharts)
-- [ ] Add date range selector for metrics
-- [ ] Add metric comparison view
+### 7.4 Enhanced Monitoring ✅
+- [x] Add historical metrics charts (using recharts) ✅
+- [x] Add time range selector for metrics (1h, 6h, 24h, 7d) ✅
+- [x] Add combined and individual metric charts (CPU, Memory, Disk) ✅
+- [x] Add export metrics to CSV ✅
+- [x] Add statistics summary (current, average, peak) ✅
 - [ ] Add custom dashboard layouts
-- [ ] Add export metrics feature
+- [ ] Add metric comparison view
+
+Component: `components/monitoring/MetricsCharts.tsx`
+Features:
+- Area and line charts with recharts
+- Time range selector
+- Auto-refresh every minute
+- Sample data fallback when API unavailable
+- Export to CSV functionality
 
 ### 7.5 User Management Enhancements
 - [ ] Bulk user import (CSV upload)

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { monitoringService } from '@/services/api/monitoring';
 import { Card } from '@/components/common/Card';
 import { Tabs } from '@/components/common/Tabs';
+import { MetricsCharts } from '@/components/monitoring/MetricsCharts';
 import {
   Activity,
   AlertTriangle,
@@ -329,17 +330,7 @@ const OverviewTab: React.FC = () => {
 // ============================================================================
 
 const MetricsTab: React.FC = () => {
-  return (
-    <div className="text-center py-12">
-      <TrendingUp className="h-16 w-16 mx-auto mb-4 text-gray-400" />
-      <p className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
-        Historical Metrics
-      </p>
-      <p className="text-sm text-gray-600 dark:text-gray-400">
-        Charts and historical data visualization will be available here
-      </p>
-    </div>
-  );
+  return <MetricsCharts />;
 };
 
 // ============================================================================
