@@ -17,6 +17,8 @@ from app.api.v1 import (
 from app.config import settings
 from app.database import engine, Base
 from app.core.rate_limiting import RateLimitMiddleware
+from app.core.security_headers import SecurityHeadersMiddleware
+from app.core.request_limits import RequestSizeLimitMiddleware
 
 @asynccontextmanager
 async def lifespan(_application: FastAPI) -> AsyncGenerator:
@@ -65,6 +67,12 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Add request size limiting middleware (Phase 4 Security - runs first)
+app.add_middleware(RequestSizeLimitMiddleware)
+
+# Add security headers middleware (Phase 4 Security)
+app.add_middleware(SecurityHeadersMiddleware)
 
 # Add rate limiting middleware (Phase 2 Security)
 app.add_middleware(RateLimitMiddleware, requests_per_minute=100, requests_per_hour=1000)
