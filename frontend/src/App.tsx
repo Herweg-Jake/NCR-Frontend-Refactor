@@ -14,7 +14,12 @@ const StudentDashboard = lazy(() => import('@/pages/dashboard/StudentDashboard')
 const InstructorDashboard = lazy(() => import('@/pages/instructor/InstructorDashboard').then(m => ({ default: m.InstructorDashboard })));
 const AdminDashboard = lazy(() => import('@/pages/dashboard/AdminDashboard').then(m => ({ default: m.AdminDashboard })));
 const AssignmentList = lazy(() => import('@/pages/assignments/AssignmentList').then(m => ({ default: m.AssignmentList })));
+const AssignmentView = lazy(() => import('@/pages/assignments/AssignmentView').then(m => ({ default: m.AssignmentView })));
+const AssignmentEditor = lazy(() => import('@/pages/assignments/AssignmentEditor').then(m => ({ default: m.AssignmentEditor })));
+const GradingDashboard = lazy(() => import('@/pages/assignments/GradingDashboard').then(m => ({ default: m.GradingDashboard })));
 const MonitoringDashboard = lazy(() => import('@/pages/monitoring/MonitoringDashboard').then(m => ({ default: m.MonitoringDashboard })));
+const UserManagement = lazy(() => import('@/pages/admin/UserManagement').then(m => ({ default: m.UserManagement })));
+const VMManagement = lazy(() => import('@/pages/admin/VMManagement').then(m => ({ default: m.VMManagement })));
 
 // Create a query client
 const queryClient = new QueryClient({
@@ -120,10 +125,50 @@ function App() {
 
                   {/* Protected Assignments Routes */}
                   <Route
-                    path="/assignments/*"
+                    path="/assignments"
                     element={
                       <ProtectedRoute>
                         <AssignmentList />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/assignments/create"
+                    element={
+                      <ProtectedRoute requiredRole="instructor">
+                        <AssignmentEditor />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/assignments/course/:courseId/create"
+                    element={
+                      <ProtectedRoute requiredRole="instructor">
+                        <AssignmentEditor />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/assignments/:id"
+                    element={
+                      <ProtectedRoute>
+                        <AssignmentView />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/assignments/:id/edit"
+                    element={
+                      <ProtectedRoute requiredRole="instructor">
+                        <AssignmentEditor />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/assignments/:id/submissions"
+                    element={
+                      <ProtectedRoute requiredRole="instructor">
+                        <GradingDashboard />
                       </ProtectedRoute>
                     }
                   />
@@ -139,6 +184,22 @@ function App() {
                   />
 
                   {/* Protected Admin Routes */}
+                  <Route
+                    path="/admin/users"
+                    element={
+                      <ProtectedRoute requiredRole="admin">
+                        <UserManagement />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/admin/vms"
+                    element={
+                      <ProtectedRoute requiredRole="instructor">
+                        <VMManagement />
+                      </ProtectedRoute>
+                    }
+                  />
                   <Route
                     path="/admin/*"
                     element={

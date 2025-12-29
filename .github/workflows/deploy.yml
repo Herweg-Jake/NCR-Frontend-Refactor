@@ -1,0 +1,119 @@
+name: Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Deployment environment'
+        required: true
+        type: choice
+        options:
+          - staging
+          - production
+      version:
+        description: 'Version/tag to deploy (e.g., main, v1.0.0, sha-abc123)'
+        required: true
+        default: 'main'
+
+env:
+  REGISTRY: ghcr.io
+  BACKEND_IMAGE: ${{ github.repository }}/backend
+  FRONTEND_IMAGE: ${{ github.repository }}/frontend
+
+jobs:
+  deploy:
+    name: Deploy to ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Log in to Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Verify images exist
+        run: |
+          echo "Checking for backend image: ${{ env.REGISTRY }}/${{ env.BACKEND_IMAGE }}:${{ inputs.version }}"
+          echo "Checking for frontend image: ${{ env.REGISTRY }}/${{ env.FRONTEND_IMAGE }}:${{ inputs.version }}"
+
+          # Attempt to pull images to verify they exist
+          docker pull ${{ env.REGISTRY }}/${{ env.BACKEND_IMAGE }}:${{ inputs.version }}
+          docker pull ${{ env.REGISTRY }}/${{ env.FRONTEND_IMAGE }}:${{ inputs.version }}
+
+      - name: Set up SSH
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.DEPLOY_SSH_KEY }}
+
+      - name: Add host to known_hosts
+        run: |
+          mkdir -p ~/.ssh
+          ssh-keyscan -H ${{ secrets.DEPLOY_HOST }} >> ~/.ssh/known_hosts
+
+      - name: Deploy to server
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          VERSION: ${{ inputs.version }}
+          ENVIRONMENT: ${{ inputs.environment }}
+        run: |
+          ssh $DEPLOY_USER@$DEPLOY_HOST << 'ENDSSH'
+            cd $DEPLOY_PATH
+
+            # Pull new images
+            docker compose pull
+
+            # Deploy with zero-downtime (rolling restart)
+            docker compose up -d --no-deps --scale backend=2 backend
+            sleep 10
+            docker compose up -d --no-deps --scale backend=1 backend
+
+            docker compose up -d --no-deps frontend
+
+            # Clean up old images
+            docker image prune -f
+
+            echo "Deployment complete for version: $VERSION"
+          ENDSSH
+
+      - name: Verify deployment
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+        run: |
+          ssh $DEPLOY_USER@$DEPLOY_HOST "docker compose ps && docker compose logs --tail=20"
+
+      - name: Create deployment record
+        uses: actions/github-script@v7
+        with:
+          script: |
+            await github.rest.repos.createDeploymentStatus({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              deployment_id: context.payload.deployment?.id || 0,
+              state: 'success',
+              environment: '${{ inputs.environment }}',
+              description: 'Deployed version ${{ inputs.version }}'
+            });
+
+  notify:
+    name: Notify on deployment
+    needs: deploy
+    runs-on: ubuntu-latest
+    if: always()
+
+    steps:
+      - name: Send notification
+        run: |
+          if [ "${{ needs.deploy.result }}" == "success" ]; then
+            echo "::notice::Successfully deployed ${{ inputs.version }} to ${{ inputs.environment }}"
+          else
+            echo "::error::Deployment of ${{ inputs.version }} to ${{ inputs.environment }} failed"
+          fi
