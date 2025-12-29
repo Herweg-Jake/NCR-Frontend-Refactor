@@ -21,7 +21,8 @@ from app.core.rate_limiting import RateLimitMiddleware
 @asynccontextmanager
 async def lifespan(_application: FastAPI) -> AsyncGenerator:
     # Startup
-    print("🚀 Starting NCR Backend (Production Mode)...")
+    print("🚀 Starting NCR Backend...")
+    print(f"   Environment: {settings.ENVIRONMENT}")
     print(f"   Database: {settings.SQLALCHEMY_DATABASE_URI.split('@')[1] if '@' in settings.SQLALCHEMY_DATABASE_URI else 'configured'}")
     print(f"   Proxmox: {settings.PVE_HOST}")
     print(f"   Redis: {settings.REDIS_HOST}:{settings.REDIS_PORT}")
@@ -45,15 +46,21 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# Configure CORS
+# Configure CORS - use settings.CORS_ORIGINS, add common dev URLs only in development
+cors_origins = list(settings.CORS_ORIGINS) if isinstance(settings.CORS_ORIGINS, list) else [settings.CORS_ORIGINS]
+if settings.FRONTEND_URL not in cors_origins:
+    cors_origins.append(settings.FRONTEND_URL)
+
+# In development mode, add common localhost URLs for convenience
+if settings.ENVIRONMENT.lower() == "development":
+    dev_origins = ["http://localhost:3000", "http://localhost:5173"]
+    for origin in dev_origins:
+        if origin not in cors_origins:
+            cors_origins.append(origin)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000",
-        "http://localhost:5173",
-        settings.FRONTEND_URL,
-        "*"  # Remove in production
-    ],
+    allow_origins=cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

@@ -18,6 +18,8 @@ This document outlines all remaining work needed to make the Nevada Cyber Range 
   ```bash
   docker compose up -d --build backend
   ```
+- [x] Fix Dockerfile CMD to use production app (`app_main` vs `main`) ✅
+- [x] Fix CORS wildcard vulnerability (remove `"*"`, use configurable origins) ✅
 - [ ] Verify backend starts without errors
 - [ ] Test all API endpoints respond correctly
 
