@@ -38,13 +38,62 @@ async def lifespan(_application: FastAPI) -> AsyncGenerator:
     print("🛑 Shutting down NCR Backend...")
 
 
+# API Documentation metadata
+API_DESCRIPTION = """
+## Nevada Cyber Range (NCR) API
+
+The NCR API provides endpoints for managing virtual lab environments for cybersecurity education.
+
+### Features
+
+* **Authentication** - Keycloak-based SSO with JWT tokens
+* **Virtual Machines** - Start, stop, restart VMs and access consoles (VNC/SSH)
+* **Assignments** - Create, submit, and grade lab assignments
+* **Monitoring** - System metrics, alerts, and health checks
+* **Admin** - User, course, and environment management
+
+### Authentication
+
+Most endpoints require authentication via HTTP-only cookies. Use the `/api/v1/auth/login` endpoint
+to authenticate and receive session cookies.
+
+### Rate Limiting
+
+API requests are rate-limited to prevent abuse:
+- 100 requests per minute per client
+- 1000 requests per hour per client
+
+Rate limit headers are included in responses:
+- `X-RateLimit-Limit`: Maximum requests allowed
+- `X-RateLimit-Remaining`: Requests remaining in window
+- `X-RateLimit-Reset`: Seconds until rate limit resets
+"""
+
 # Create FastAPI app
 app = FastAPI(
     title="Nevada Cyber Range API",
-    description="API for managing virtual machines and lab environments",
-    version="1.0.0",
+    description=API_DESCRIPTION,
+    version="2.0.0",
     docs_url="/docs",
     redoc_url="/redoc",
+    openapi_tags=[
+        {"name": "Authentication", "description": "Login, logout, and session management"},
+        {"name": "Virtual Machines", "description": "VM listing and information"},
+        {"name": "VM Operations", "description": "Start, stop, restart VMs and console access"},
+        {"name": "Assignments", "description": "Assignment CRUD and submissions"},
+        {"name": "Monitoring", "description": "System metrics and alerts"},
+        {"name": "Admin", "description": "Administrative operations (requires admin role)"},
+        {"name": "Instructor", "description": "Instructor-specific VM management"},
+        {"name": "WebSocket", "description": "Real-time WebSocket connections"},
+        {"name": "SSH WebSocket", "description": "SSH terminal WebSocket connections"},
+    ],
+    contact={
+        "name": "NCR Platform",
+        "url": "https://github.com/Herweg-Jake/NCR-Frontend-Refactor",
+    },
+    license_info={
+        "name": "MIT",
+    },
     lifespan=lifespan,
 )
 
