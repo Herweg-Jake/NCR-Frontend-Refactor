@@ -1,0 +1,439 @@
+# NCR Platform Development Outline
+
+## Overview
+
+This document outlines all remaining work needed to make the Nevada Cyber Range (NCR) platform production-ready, secure, and fully functional for end users. Work is organized into phases with priority levels.
+
+**Current State:** Phase 2 feature-complete (backend + frontend), documentation organized, SQLAlchemy bug fixed.
+
+---
+
+## Phase 3: Critical Fixes & Verification
+
+**Priority: CRITICAL - Must complete before any user testing**
+**Estimated Effort: 1-2 days**
+
+### 3.1 Backend Container Fix
+- [ ] Rebuild Docker containers to install `psutil` dependency
+  ```bash
+  docker compose up -d --build backend
+  ```
+- [x] Fix Dockerfile CMD to use production app (`app_main` vs `main`) ✅
+- [x] Fix CORS wildcard vulnerability (remove `"*"`, use configurable origins) ✅
+- [ ] Verify backend starts without errors
+- [ ] Test all API endpoints respond correctly
+
+### 3.2 Security Hardening - Secrets Management
+- [x] **Remove hardcoded credentials from docker-compose.yml** ✅
+  - Fixed: Uses `${VAR:?error}` syntax requiring secrets to be set
+  - Secrets: `POSTGRES_PASSWORD`, `SECRET_KEY`, `KEYCLOAK_CLIENT_SECRET`
+- [x] Create proper `.env.docker.example` template for Docker Compose variables ✅
+- [x] Update docker-compose.yml to use `${VAR:?}` syntax for required secrets ✅
+- [x] Document required environment variables in README.md ✅
+- [x] Add root `.gitignore` to prevent committing `.env` files ✅
+
+### 3.3 End-to-End Feature Verification
+- [ ] Test authentication flow (login, logout, token refresh)
+- [ ] Test VM operations (start, stop, restart, console access)
+- [ ] Test assignment creation and viewing
+- [ ] Test monitoring dashboard displays real data
+- [ ] Test notification bell functionality
+- [ ] Verify role-based access (student vs instructor vs admin)
+
+---
+
+## Phase 4: Security Hardening ✅ COMPLETE
+
+**Priority: HIGH - Required for production deployment**
+**Status: COMPLETE**
+
+### 4.1 Rate Limiting Production Setup ✅
+- [x] Migrated rate limiting from in-memory dict to Redis-backed storage ✅
+  - New `RateLimiter` class with Redis sliding window algorithm
+  - Falls back to memory storage when Redis unavailable
+- [x] Added rate limit headers to responses (X-RateLimit-Remaining, X-RateLimit-Reset) ✅
+- [x] Configurable rate limits via constructor parameters ✅
+- [x] Tests for rate limiting functionality ✅
+
+### 4.2 Security Headers Middleware ✅
+- [x] Added `SecurityHeadersMiddleware` with comprehensive headers ✅
+  - X-Content-Type-Options: nosniff
+  - X-Frame-Options: DENY
+  - X-XSS-Protection: 1; mode=block
+  - Referrer-Policy: strict-origin-when-cross-origin
+  - Permissions-Policy: restricts unused browser features
+  - Content-Security-Policy (production only)
+  - Strict-Transport-Security (production only)
+- [x] Removes server header to hide implementation details ✅
+
+### 4.3 Authentication & Session Security ✅
+- [x] Implemented account lockout after failed login attempts ✅
+  - Redis-backed with memory fallback
+  - 5 attempts within 5-minute window
+  - 15-minute lockout duration
+  - Clears on successful login
+- [x] Review cookie security flags (HttpOnly, Secure, SameSite) ✅
+  - Cookie `secure` flag now environment-aware (True in production)
+- [x] Disable dev auth endpoint in production mode ✅
+  - `/api/v1/auth/login-dev` only available when ENVIRONMENT=development
+
+### 4.4 API Security ✅
+- [x] Added request body size limits ✅
+  - `RequestSizeLimitMiddleware` blocks oversized requests
+  - 1 MB default, 50 MB for upload paths
+  - Returns 413 for oversized requests
+- [x] Added security headers (X-Content-Type-Options, X-Frame-Options, CSP) ✅
+- [x] Review and restrict CORS origins for production ✅
+  - CORS now uses configurable `CORS_ORIGINS` setting
+  - Localhost URLs only added in development mode
+
+### 4.5 Infrastructure Security
+- [ ] SSL/TLS certificate setup (Let's Encrypt or similar)
+- [ ] Configure HTTPS-only access
+- [ ] Set up proper firewall rules
+- [ ] Database connection encryption (SSL)
+- [ ] Redis authentication and encryption
+- [ ] Network segmentation (separate VM network from management)
+
+### 4.6 Audit & Logging ✅
+- [x] Created comprehensive `AuditLog` system ✅
+  - Event types: LOGIN_SUCCESS, LOGIN_FAILURE, LOGOUT, ACCOUNT_LOCKED, etc.
+  - Logs to audit.log file with structured JSON
+  - Captures client IP, user agent, path, method
+  - Supports X-Forwarded-For for proxy environments
+- [x] Integrated audit logging into auth endpoints ✅
+  - Login success/failure logging
+  - Account lockout logging
+  - Logout logging
+- [x] VM operation logging support ✅
+- [x] Admin action logging support ✅
+
+---
+
+## Phase 5: Testing Framework
+
+**Priority: HIGH - Required for reliable deployments**
+**Status: IN PROGRESS - Core tests complete**
+
+### 5.1 Backend Unit Tests (pytest) ✅
+- [x] Set up pytest with fixtures for database and Redis ✅
+- [x] Add test configuration (pytest.ini, conftest.py) ✅
+- [x] Write tests for authentication module ✅
+- [x] Write tests for VM operations API ✅
+- [x] Write tests for assignment management API ✅
+- [x] Write tests for monitoring API ✅
+- [x] Write tests for admin API endpoints ✅
+- [x] Write tests for security features (CSRF, rate limiting, account lockout, audit logging) ✅
+
+Tests created:
+- test_health.py - Health endpoints
+- test_auth.py - Authentication
+- test_security.py - CSRF, rate limiting, account lockout, audit logging, request limits
+- test_models.py - Database models
+- test_monitoring.py - Monitoring API
+- test_config.py - Configuration
+- test_vm_operations.py - VM status, operations, console config
+- test_assignments.py - Assignment CRUD, submissions, grading
+- test_admin.py - Admin course/user/environment management
+
+### 5.2 Frontend Unit Tests (Vitest)
+- [x] Set up Vitest with React Testing Library ✅
+- [x] Add test utilities and mocks (API, router, context) ✅
+- [ ] Write tests for authentication flow
+- [ ] Write tests for VM components (VMCard, VMList, VMConsole)
+- [ ] Write tests for assignment components
+- [ ] Write tests for monitoring dashboard
+- [x] Write tests for common components (Button, StatusBadge, LoadingSpinner) ✅
+
+### 5.3 Integration Tests
+- [ ] Set up integration test environment with Docker Compose
+- [ ] Write API integration tests (auth → protected endpoints)
+- [ ] Write database integration tests
+- [ ] Write WebSocket integration tests
+- [ ] Test VM lifecycle operations end-to-end
+
+### 5.4 End-to-End Tests (Playwright)
+- [ ] Set up Playwright with test fixtures
+- [ ] Write E2E tests for login/logout flow
+- [ ] Write E2E tests for VM management workflow
+- [ ] Write E2E tests for assignment submission flow
+- [ ] Write E2E tests for instructor grading flow
+- [ ] Write E2E tests for admin user management
+- [ ] Add visual regression tests for key pages
+
+### 5.5 Performance Testing
+- [ ] Set up load testing with Locust or k6
+- [ ] Baseline performance metrics
+- [ ] Test API response times under load
+- [ ] Test WebSocket connections at scale
+- [ ] Test database query performance
+- [ ] Identify and document performance bottlenecks
+
+---
+
+## Phase 6: CI/CD Pipeline ✅ COMPLETE
+
+**Priority: MEDIUM-HIGH - Required for team development**
+**Status: COMPLETE**
+
+### 6.1 GitHub Actions Setup ✅
+- [x] Create `.github/workflows/` directory structure ✅
+- [x] Add linting workflow (ESLint + TypeScript for frontend, Ruff for backend) ✅
+- [x] Add unit test workflow (Vitest for frontend, pytest for backend) ✅
+- [x] Add security scanning (CodeQL, Bandit, npm audit, pip-audit) ✅
+- [x] Add Dependabot configuration for automatic dependency updates ✅
+- [x] Add Ruff configuration for Python linting ✅
+
+Workflows created:
+- `.github/workflows/lint.yml` - ESLint, TypeScript, Ruff linting
+- `.github/workflows/test.yml` - Vitest and pytest with service containers
+- `.github/workflows/security.yml` - CodeQL, Bandit, npm audit, pip-audit
+- `.github/dependabot.yml` - Automated dependency updates
+
+### 6.2 Build Pipeline
+- [ ] Automate Docker image builds
+- [ ] Push images to container registry (GitHub Container Registry, Docker Hub)
+- [ ] Add build caching for faster CI
+- [ ] Version tagging strategy (semver)
+
+### 6.3 Deployment Pipeline
+- [ ] Add staging environment deployment
+- [ ] Add production deployment workflow
+- [ ] Implement blue-green or rolling deployments
+- [ ] Add deployment approval gates
+- [ ] Add rollback capability
+
+### 6.4 Quality Gates
+- [ ] Require passing tests for merge
+- [ ] Require code review approval
+- [ ] Block deployment on security vulnerabilities
+- [ ] Enforce minimum test coverage
+
+---
+
+## Phase 7: Missing UI Features
+
+**Priority: MEDIUM - Enhances user experience**
+**Estimated Effort: 5-7 days**
+
+### 7.1 Assignment Editor UI
+Currently only list view exists; instructors need ability to create/edit assignments.
+
+- [ ] Create AssignmentEditor.tsx component
+- [ ] Add form for assignment details (title, description, due date)
+- [ ] Add task builder (add/remove/reorder tasks)
+- [ ] Add file attachment for assignment materials
+- [ ] Add preview mode
+- [ ] Add save draft / publish workflow
+- [ ] Integrate with assignments API
+
+### 7.2 Student Submission Interface
+- [ ] Create SubmissionForm.tsx component
+- [ ] Add file upload with drag-and-drop
+- [ ] Add text submission option
+- [ ] Show submission status and history
+- [ ] Add submission editing before deadline
+- [ ] Add confirmation dialog
+
+### 7.3 Instructor Grading Interface
+- [ ] Create GradingDashboard.tsx component
+- [ ] List submissions by assignment
+- [ ] Inline viewing of submissions
+- [ ] Rubric-based grading form
+- [ ] Comment/feedback input
+- [ ] Bulk grading operations
+- [ ] Export grades (CSV)
+
+### 7.4 Enhanced Monitoring
+- [ ] Add historical metrics charts (using recharts)
+- [ ] Add date range selector for metrics
+- [ ] Add metric comparison view
+- [ ] Add custom dashboard layouts
+- [ ] Add export metrics feature
+
+### 7.5 User Management Enhancements
+- [ ] Bulk user import (CSV upload)
+- [ ] User search and filtering
+- [ ] User activity logs view
+- [ ] Password reset by admin
+- [ ] User disable/enable without delete
+
+### 7.6 VM Management Enhancements
+- [ ] Bulk VM operations (start/stop multiple)
+- [ ] VM template management UI
+- [ ] VM resource usage graphs
+- [ ] VM scheduling (auto start/stop)
+- [ ] VM snapshot management
+
+---
+
+## Phase 8: Backend Enhancements
+
+**Priority: MEDIUM - Improves platform capabilities**
+**Status: PARTIALLY COMPLETE**
+
+### 8.1 Email Notification System
+- [ ] Configure email provider (SMTP settings)
+- [ ] Create email templates (assignment due, grade posted, etc.)
+- [ ] Add email notification preferences per user
+- [ ] Add email queue with retry logic
+- [ ] Test email delivery
+
+### 8.2 File Upload Handling
+- [ ] Set up file storage (local or S3-compatible)
+- [ ] Add file upload endpoint with size limits
+- [ ] Add file type validation
+- [ ] Add virus/malware scanning
+- [ ] Generate presigned URLs for secure access
+- [ ] Clean up orphaned files
+
+### 8.3 Webhook Integrations
+- [ ] Add webhook configuration UI
+- [ ] Support webhooks for key events (assignment created, grade posted, etc.)
+- [ ] Add webhook retry logic
+- [ ] Add webhook signature verification
+- [ ] Log webhook delivery status
+
+### 8.4 API Documentation ✅
+- [x] Enable Swagger UI in production ✅
+- [x] Add detailed API descriptions ✅
+- [x] Document all request/response schemas ✅
+- [x] Add OpenAPI tags for endpoint grouping ✅
+- [x] Add rate limiting documentation ✅
+- [ ] Generate OpenAPI spec file
+
+### 8.5 Database Improvements ✅
+- [ ] Add database migration scripts for existing deployments
+- [x] Add database indexes for common queries ✅
+  - Enrollment: student_active, course_active, student_course_unique
+  - Environment: student_course, status, node, vmid_node
+  - Submission: assignment_student, status, unique constraint
+  - Alert: status, severity_status, triggered_date
+  - Notification: user_unread, created_date
+- [ ] Implement connection pooling optimizations
+- [ ] Add database backup automation
+- [ ] Add point-in-time recovery capability
+
+---
+
+## Phase 9: Production Infrastructure
+
+**Priority: HIGH - Required for production launch**
+**Estimated Effort: 3-5 days**
+
+### 9.1 Production Deployment Setup
+- [ ] Create production docker-compose.prod.yml
+- [ ] Set up reverse proxy (Nginx/Traefik) with SSL termination
+- [ ] Configure proper logging for containers
+- [ ] Set resource limits for containers
+- [ ] Add container health checks
+- [ ] Set up automatic container restart
+
+### 9.2 High Availability (Optional)
+- [ ] Database replication setup
+- [ ] Redis sentinel/cluster for HA
+- [ ] Load balancer configuration
+- [ ] Session affinity for WebSockets
+- [ ] Failover testing
+
+### 9.3 Backup & Recovery
+- [ ] Automated PostgreSQL backups
+- [ ] Redis persistence configuration
+- [ ] File storage backups
+- [ ] Document recovery procedures
+- [ ] Test backup restoration
+- [ ] Define RPO/RTO targets
+
+### 9.4 Monitoring & Alerting
+- [ ] Set up external monitoring (UptimeRobot, Pingdom, etc.)
+- [ ] Configure alerting thresholds
+- [ ] Set up PagerDuty or similar for on-call
+- [ ] Add application performance monitoring (APM)
+- [ ] Create operational runbook
+
+### 9.5 Disaster Recovery
+- [ ] Document DR procedures
+- [ ] Set up off-site backups
+- [ ] Test DR procedures
+- [ ] Define escalation procedures
+
+---
+
+## Phase 10: Documentation & Training
+
+**Priority: MEDIUM - Required for user adoption**
+**Estimated Effort: 2-3 days**
+
+### 10.1 Deployment Documentation
+- [ ] Create step-by-step deployment guide
+- [ ] Document environment variables
+- [ ] Document Proxmox configuration requirements
+- [ ] Document network requirements
+- [ ] Create deployment checklist
+
+### 10.2 Operations Documentation
+- [ ] Create troubleshooting guide
+- [ ] Document common issues and solutions
+- [ ] Create maintenance procedures
+- [ ] Document upgrade procedures
+- [ ] Create incident response procedures
+
+### 10.3 API Documentation
+- [ ] Publish API documentation site
+- [ ] Add code examples for common operations
+- [ ] Document authentication flow
+- [ ] Document WebSocket protocols
+
+### 10.4 User Training Materials
+- [ ] Create video tutorials (optional)
+- [ ] Create quick reference cards
+- [ ] Set up help/FAQ section
+- [ ] Create instructor onboarding guide
+
+---
+
+## Phase Summary & Priority Matrix
+
+| Phase | Priority | Effort | Dependencies |
+|-------|----------|--------|--------------|
+| Phase 3: Critical Fixes | CRITICAL | 1-2 days | None |
+| Phase 4: Security | HIGH | 3-5 days | Phase 3 |
+| Phase 5: Testing | HIGH | 5-7 days | Phase 3 |
+| Phase 6: CI/CD | MEDIUM-HIGH | 2-3 days | Phase 5 |
+| Phase 7: UI Features | MEDIUM | 5-7 days | Phase 3 |
+| Phase 8: Backend Enhancements | MEDIUM | 3-5 days | Phase 3 |
+| Phase 9: Infrastructure | HIGH | 3-5 days | Phase 4 |
+| Phase 10: Documentation | MEDIUM | 2-3 days | All phases |
+
+**Recommended Order:**
+1. Phase 3 (Critical - must do first)
+2. Phase 4 (Security - before any production use)
+3. Phase 5 (Testing - enables safe development)
+4. Phase 6 (CI/CD - automates quality)
+5. Phase 9 (Infrastructure - production deployment)
+6. Phase 7 (UI - can parallel with Phase 8)
+7. Phase 8 (Backend - can parallel with Phase 7)
+8. Phase 10 (Documentation - ongoing throughout)
+
+---
+
+## Immediate Next Steps
+
+1. **Today**: Rebuild backend container, verify startup
+2. **This Week**: Complete Phase 3 verification, start Phase 4 security work
+3. **Next Week**: Implement testing framework, set up CI/CD basics
+
+---
+
+## Notes
+
+- Phases 7 and 8 can be done in parallel as they touch different parts of the codebase
+- Security work (Phase 4) should be reviewed by someone with security expertise
+- Testing (Phase 5) is foundational and pays dividends throughout development
+- Documentation (Phase 10) should be updated continuously, not left until the end
+
+---
+
+*Document Version: 1.0*
+*Created: 2025-12-29*
+*Last Updated: 2025-12-29*

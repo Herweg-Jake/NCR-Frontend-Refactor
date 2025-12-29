@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Table, Enum, Text, Numeric, TIMESTAMP
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, ForeignKey, Table, Enum, Text, Numeric, TIMESTAMP, Index
 from sqlalchemy.dialects.postgresql import JSONB, INET
 from sqlalchemy.orm import relationship, declarative_base
 from sqlalchemy.sql import func
@@ -6,6 +6,12 @@ import enum
 from datetime import datetime
 
 Base = declarative_base()
+
+
+# ============================================================================
+# PERFORMANCE INDEXES - Create composite and covering indexes
+# ============================================================================
+# These indexes optimize common query patterns in the application
 
 class UserRole(str, enum.Enum):
     """User role enum - values must match database exactly"""
@@ -55,10 +61,18 @@ class Course(Base):
 
 class Enrollment(Base):
     __tablename__ = "enrollments"
+    __table_args__ = (
+        # Composite index for common query: find student's active enrollments
+        Index('ix_enrollments_student_active', 'student_id', 'is_active'),
+        # Composite index for finding course's active students
+        Index('ix_enrollments_course_active', 'course_id', 'is_active'),
+        # Unique constraint: student can only enroll once per course
+        Index('ix_enrollments_student_course_unique', 'student_id', 'course_id', unique=True),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
-    student_id = Column(Integer, ForeignKey("users.id"))
-    course_id = Column(Integer, ForeignKey("courses.id"))
+    student_id = Column(Integer, ForeignKey("users.id"), index=True)
+    course_id = Column(Integer, ForeignKey("courses.id"), index=True)
     enrollment_date = Column(DateTime, default=func.now())
     is_active = Column(Boolean, default=True)
 
@@ -67,16 +81,26 @@ class Enrollment(Base):
 
 class Environment(Base):
     __tablename__ = "environments"
+    __table_args__ = (
+        # Composite index for finding student's environments by course
+        Index('ix_environments_student_course', 'student_id', 'course_id'),
+        # Index for VM status filtering (monitoring running VMs)
+        Index('ix_environments_status', 'status'),
+        # Index for node-based queries (finding VMs on a specific node)
+        Index('ix_environments_node', 'node'),
+        # Composite index for VM lookup by vmid and node
+        Index('ix_environments_vmid_node', 'vmid', 'node'),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
-    student_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-    course_id = Column(Integer, ForeignKey("courses.id"), nullable=False)
+    student_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    course_id = Column(Integer, ForeignKey("courses.id"), nullable=False, index=True)
     instance_name = Column(String, nullable=False)
     status = Column(Enum(EnvironmentStatus, native_enum=False, length=20), default=EnvironmentStatus.UNDEFINED, nullable=False)
     vm_type = Column(String, nullable=False)  # can be a container or VM
     ip_address = Column(String)
     vmid = Column(Integer, nullable=False)
-    node = Column(String, nullable=True) # to store what node the vm is on
+    node = Column(String, nullable=True)  # to store what node the vm is on
     created_date = Column(DateTime, default=func.now())
     last_accessed = Column(DateTime, default=func.now())
 
@@ -139,10 +163,18 @@ class AssignmentTask(Base):
 
 class Submission(Base):
     __tablename__ = "submissions"
+    __table_args__ = (
+        # Composite index for finding student's submissions for an assignment
+        Index('ix_submissions_assignment_student', 'assignment_id', 'student_id'),
+        # Index for status filtering (grading queue)
+        Index('ix_submissions_status', 'status'),
+        # Unique constraint: one submission per student per assignment
+        Index('ix_submissions_assignment_student_unique', 'assignment_id', 'student_id', unique=True),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
-    assignment_id = Column(Integer, ForeignKey("assignments.id", ondelete="CASCADE"), nullable=False)
-    student_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    assignment_id = Column(Integer, ForeignKey("assignments.id", ondelete="CASCADE"), nullable=False, index=True)
+    student_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     submitted_date = Column(DateTime, default=func.now())
     submission_data = Column(JSONB)
     files_uploaded = Column(JSONB)
@@ -224,6 +256,14 @@ class AlertRule(Base):
 
 class Alert(Base):
     __tablename__ = "alerts"
+    __table_args__ = (
+        # Index for finding active alerts by status
+        Index('ix_alerts_status', 'status'),
+        # Index for severity-based filtering (critical alerts first)
+        Index('ix_alerts_severity_status', 'severity', 'status'),
+        # Index for triggered date range queries
+        Index('ix_alerts_triggered_date', 'triggered_date'),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     rule_id = Column(Integer, ForeignKey("alert_rules.id", ondelete="SET NULL"))
@@ -312,9 +352,15 @@ class StudentActivity(Base):
 
 class Notification(Base):
     __tablename__ = "notifications"
+    __table_args__ = (
+        # Composite index for user's unread notifications (notification bell query)
+        Index('ix_notifications_user_unread', 'user_id', 'is_read'),
+        # Index for chronological ordering
+        Index('ix_notifications_created', 'created_date'),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     notification_type = Column(String(50), nullable=False)  # assignment_due, vm_ready, grade_posted, alert
     title = Column(String(255), nullable=False)
     message = Column(Text, nullable=False)

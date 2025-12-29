@@ -120,9 +120,13 @@ cd NCR-Frontend-Refactor
 
 2. **Configure environment**:
 ```bash
-# Backend configuration
+# Docker Compose environment (required for docker compose)
+cp .env.docker.example .env
+# Edit .env with your settings - see Required Environment Variables below
+
+# Backend configuration (for additional settings)
 cp backend/.env.example backend/.env
-# Edit backend/.env with your settings
+# Edit backend/.env with Proxmox and other settings
 
 # Frontend configuration
 cp frontend/.env.example frontend/.env
@@ -134,9 +138,25 @@ cp frontend/.env.example frontend/.env
 # Initialize database
 ./setup_database.sh
 
-# Start all services
+# Start all services (rebuilds containers if needed)
+docker compose up -d --build
+
+# Or use the convenience script
 ./start_all.sh
 ```
+
+### Required Environment Variables
+
+Before running `docker compose`, you must set these variables in your `.env` file:
+
+| Variable | Description | How to Generate |
+|----------|-------------|-----------------|
+| `POSTGRES_USER` | Database username | Choose a username |
+| `POSTGRES_PASSWORD` | Database password | Generate: `openssl rand -base64 24` |
+| `SECRET_KEY` | JWT signing key | Generate: `openssl rand -hex 32` |
+| `KEYCLOAK_CLIENT_SECRET` | Keycloak client secret | Get from Keycloak admin console |
+
+See `.env.docker.example` for all available configuration options.
 
 4. **Access the platform**:
 - Frontend: http://localhost:3000
