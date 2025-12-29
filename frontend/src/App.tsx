@@ -14,6 +14,8 @@ const StudentDashboard = lazy(() => import('@/pages/dashboard/StudentDashboard')
 const InstructorDashboard = lazy(() => import('@/pages/instructor/InstructorDashboard').then(m => ({ default: m.InstructorDashboard })));
 const AdminDashboard = lazy(() => import('@/pages/dashboard/AdminDashboard').then(m => ({ default: m.AdminDashboard })));
 const AssignmentList = lazy(() => import('@/pages/assignments/AssignmentList').then(m => ({ default: m.AssignmentList })));
+const AssignmentView = lazy(() => import('@/pages/assignments/AssignmentView').then(m => ({ default: m.AssignmentView })));
+const AssignmentEditor = lazy(() => import('@/pages/assignments/AssignmentEditor').then(m => ({ default: m.AssignmentEditor })));
 const MonitoringDashboard = lazy(() => import('@/pages/monitoring/MonitoringDashboard').then(m => ({ default: m.MonitoringDashboard })));
 
 // Create a query client
@@ -120,10 +122,42 @@ function App() {
 
                   {/* Protected Assignments Routes */}
                   <Route
-                    path="/assignments/*"
+                    path="/assignments"
                     element={
                       <ProtectedRoute>
                         <AssignmentList />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/assignments/create"
+                    element={
+                      <ProtectedRoute requiredRole="instructor">
+                        <AssignmentEditor />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/assignments/course/:courseId/create"
+                    element={
+                      <ProtectedRoute requiredRole="instructor">
+                        <AssignmentEditor />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/assignments/:id"
+                    element={
+                      <ProtectedRoute>
+                        <AssignmentView />
+                      </ProtectedRoute>
+                    }
+                  />
+                  <Route
+                    path="/assignments/:id/edit"
+                    element={
+                      <ProtectedRoute requiredRole="instructor">
+                        <AssignmentEditor />
                       </ProtectedRoute>
                     }
                   />

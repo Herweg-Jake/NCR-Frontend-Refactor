@@ -241,18 +241,23 @@ Documentation: `docs/QUALITY_GATES.md`
 ## Phase 7: Missing UI Features
 
 **Priority: MEDIUM - Enhances user experience**
-**Estimated Effort: 5-7 days**
+**Status: IN PROGRESS**
 
-### 7.1 Assignment Editor UI
-Currently only list view exists; instructors need ability to create/edit assignments.
-
-- [ ] Create AssignmentEditor.tsx component
-- [ ] Add form for assignment details (title, description, due date)
-- [ ] Add task builder (add/remove/reorder tasks)
+### 7.1 Assignment Editor UI ✅
+- [x] Create AssignmentEditor.tsx component ✅
+- [x] Add form for assignment details (title, description, due date) ✅
+- [x] Add task builder (add/remove tasks with points) ✅
+- [x] Add save draft / publish workflow ✅
+- [x] Integrate with assignments API ✅
+- [x] Create AssignmentView.tsx for viewing/submitting ✅
+- [x] Add assignment routes to App.tsx ✅
 - [ ] Add file attachment for assignment materials
 - [ ] Add preview mode
-- [ ] Add save draft / publish workflow
-- [ ] Integrate with assignments API
+- [ ] Add task reordering (drag and drop)
+
+Components created:
+- `pages/assignments/AssignmentEditor.tsx` - Create/edit assignments
+- `pages/assignments/AssignmentView.tsx` - View assignment and submit
 
 ### 7.2 Student Submission Interface
 - [ ] Create SubmissionForm.tsx component
