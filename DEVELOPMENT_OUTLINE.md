@@ -136,14 +136,23 @@ Tests created:
 - test_assignments.py - Assignment CRUD, submissions, grading
 - test_admin.py - Admin course/user/environment management
 
-### 5.2 Frontend Unit Tests (Vitest)
+### 5.2 Frontend Unit Tests (Vitest) - IN PROGRESS
 - [x] Set up Vitest with React Testing Library ✅
 - [x] Add test utilities and mocks (API, router, context) ✅
 - [ ] Write tests for authentication flow
-- [ ] Write tests for VM components (VMCard, VMList, VMConsole)
+- [x] Write tests for VM components (VMCard) ✅
+- [ ] Write tests for remaining VM components (VMList, VMConsole)
 - [ ] Write tests for assignment components
 - [ ] Write tests for monitoring dashboard
-- [x] Write tests for common components (Button, StatusBadge, LoadingSpinner) ✅
+- [x] Write tests for common components (Button, StatusBadge, LoadingSpinner, Card, Modal) ✅
+
+Tests added: 81 total passing
+- Button.test.tsx (11 tests)
+- StatusBadge.test.tsx (16 tests)
+- LoadingSpinner.test.tsx (10 tests)
+- Card.test.tsx (16 tests)
+- Modal.test.tsx (12 tests)
+- VMCard.test.tsx (16 tests)
 
 ### 5.3 Integration Tests
 - [ ] Set up integration test environment with Docker Compose
@@ -190,18 +199,26 @@ Workflows created:
 - `.github/workflows/security.yml` - CodeQL, Bandit, npm audit, pip-audit
 - `.github/dependabot.yml` - Automated dependency updates
 
-### 6.2 Build Pipeline
-- [ ] Automate Docker image builds
-- [ ] Push images to container registry (GitHub Container Registry, Docker Hub)
-- [ ] Add build caching for faster CI
-- [ ] Version tagging strategy (semver)
+### 6.2 Build Pipeline ✅
+- [x] Automate Docker image builds ✅
+- [x] Push images to container registry (GitHub Container Registry) ✅
+- [x] Add build caching for faster CI (GitHub Actions cache) ✅
+- [x] Version tagging strategy (semver, sha, branch) ✅
 
-### 6.3 Deployment Pipeline
-- [ ] Add staging environment deployment
-- [ ] Add production deployment workflow
-- [ ] Implement blue-green or rolling deployments
-- [ ] Add deployment approval gates
-- [ ] Add rollback capability
+Workflow: `.github/workflows/docker.yml`
+
+### 6.3 Deployment Pipeline ✅
+- [x] Add staging environment deployment ✅
+- [x] Add production deployment workflow ✅
+- [x] Implement rolling deployments ✅
+- [x] Add deployment approval gates (via GitHub Environments) ✅
+- [ ] Add rollback capability (manual via version selection)
+
+Workflow: `.github/workflows/deploy.yml`
+- Manual trigger with environment selection (staging/production)
+- Version/tag selection for deployments
+- SSH-based deployment to servers
+- Rolling restart for zero-downtime deploys
 
 ### 6.4 Quality Gates
 - [ ] Require passing tests for merge
@@ -300,7 +317,10 @@ Currently only list view exists; instructors need ability to create/edit assignm
 - [x] Document all request/response schemas ✅
 - [x] Add OpenAPI tags for endpoint grouping ✅
 - [x] Add rate limiting documentation ✅
-- [ ] Generate OpenAPI spec file
+- [x] Generate OpenAPI spec file ✅
+
+Script: `backend/scripts/generate_openapi.py`
+Output: `docs/api/openapi.json` and `docs/api/openapi.yaml`
 
 ### 8.5 Database Improvements ✅
 - [ ] Add database migration scripts for existing deployments
