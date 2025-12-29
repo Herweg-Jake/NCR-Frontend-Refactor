@@ -68,14 +68,19 @@ Current implementation uses in-memory storage which won't work in multi-instance
 - [ ] Add session invalidation on password change
 - [ ] Implement account lockout after failed login attempts
 - [ ] Add secure password requirements validation
-- [ ] Review cookie security flags (HttpOnly, Secure, SameSite)
+- [x] Review cookie security flags (HttpOnly, Secure, SameSite) ✅
+  - Cookie `secure` flag now environment-aware (True in production)
+- [x] Disable dev auth endpoint in production mode ✅
+  - `/api/v1/auth/login-dev` only available when ENVIRONMENT=development
 
 ### 4.4 API Security
 - [ ] Implement request signing or API keys for service-to-service calls
 - [ ] Add request body size limits
 - [ ] Implement proper error handling (don't leak stack traces)
 - [ ] Add security headers (X-Content-Type-Options, X-Frame-Options, CSP)
-- [ ] Review and restrict CORS origins for production
+- [x] Review and restrict CORS origins for production ✅
+  - CORS now uses configurable `CORS_ORIGINS` setting
+  - Localhost URLs only added in development mode
 
 ### 4.5 Infrastructure Security
 - [ ] SSL/TLS certificate setup (Let's Encrypt or similar)
