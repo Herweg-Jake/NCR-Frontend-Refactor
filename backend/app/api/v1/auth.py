@@ -12,6 +12,9 @@ from app.core.csrf import csrf_protection
 
 router = APIRouter()
 
+# Determine if we should use secure cookies based on environment
+USE_SECURE_COOKIES = settings.ENVIRONMENT.lower() != "development"
+
 # keycloak configuration
 KEYCLOAK_URL = settings.KEYCLOAK_URL
 REALM = settings.KEYCLOAK_REALM
@@ -86,44 +89,44 @@ async def login(request: Request, response: Response, db: Session = Depends(get_
                     key="access_token",
                     value=token_data["access_token"],
                     httponly=True,
-                    secure=False, # accept http for testing
+                    secure=USE_SECURE_COOKIES,
                     samesite="lax",
                     max_age=max_age,
                     expires=expires.strftime("%a, %d %b %Y %H:%M:%S GMT")
                 )
-                
+
                 # Set a separate non-HttpOnly cookie for WebSocket connections
                 # This contains only the token needed for WebSocket auth
                 response.set_cookie(
                     key="ws_token",
                     value=token_data["access_token"],
                     httponly=False,  # JavaScript readable for WebSocket
-                    secure=False,    # Set to True in production
+                    secure=USE_SECURE_COOKIES,
                     samesite="lax",
                     max_age=max_age,
                     expires=expires.strftime("%a, %d %b %Y %H:%M:%S GMT")
                 )
-                
+
                 # Set CSRF cookies
                 csrf_cookie, csrf_header = csrf_protection.generate_token()
-                
+
                 # HttpOnly cookie with full token data
                 response.set_cookie(
                     key=csrf_protection.cookie_name,
                     value=csrf_cookie,
                     httponly=True,
-                    secure=False,  # Set to True in production with HTTPS
+                    secure=USE_SECURE_COOKIES,
                     samesite="lax",
                     max_age=max_age,
                     expires=expires.strftime("%a, %d %b %Y %H:%M:%S GMT")
                 )
-                
+
                 # Readable cookie with just the token for JS
                 response.set_cookie(
                     key=csrf_protection.token_name,
                     value=csrf_header,
                     httponly=False,  # JavaScript readable
-                    secure=False,  # Set to True in production
+                    secure=USE_SECURE_COOKIES,
                     samesite="lax",
                     max_age=max_age,
                     expires=expires.strftime("%a, %d %b %Y %H:%M:%S GMT")

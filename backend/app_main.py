@@ -73,13 +73,16 @@ app.add_middleware(RateLimitMiddleware, requests_per_minute=100, requests_per_ho
 # Health check endpoint
 @app.get("/health")
 async def healthcheck():
-    return {"status": "ok", "mode": "production"}
+    return {"status": "ok", "environment": settings.ENVIRONMENT}
 
 
 # Include API routers
 # Auth endpoints
 app.include_router(auth.router, prefix="/api/v1/auth", tags=["Authentication"])
-app.include_router(auth_dev.router, prefix="/api/v1/auth", tags=["Authentication (Dev)"])
+
+# Only include dev auth endpoint in development mode (security: bypasses Keycloak)
+if settings.ENVIRONMENT.lower() == "development":
+    app.include_router(auth_dev.router, prefix="/api/v1/auth", tags=["Authentication (Dev)"])
 
 # VM endpoints
 app.include_router(vm.router, prefix="/api/v1/vm", tags=["Virtual Machines"])
@@ -107,9 +110,9 @@ app.include_router(monitoring.router, prefix="/api/v1/monitoring", tags=["Monito
 async def root():
     return {
         "message": "Nevada Cyber Range API",
-        "version": "1.0.0",
+        "version": "2.0.0",
         "docs": "/docs",
-        "mode": "production",
+        "environment": settings.ENVIRONMENT,
         "endpoints": {
             "health": "/health",
             "docs": "/docs",
