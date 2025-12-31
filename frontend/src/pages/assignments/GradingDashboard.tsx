@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { assignmentService, SubmissionWithStudent } from '@/services/api/assignments';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/common/Card/Card';
+import { Card, CardContent } from '@/components/common/Card/Card';
 import { Button } from '@/components/common/Button/Button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Modal } from '@/components/common/Modal/Modal';
 import {
   ArrowLeft,
   CheckCircle,
@@ -13,9 +14,11 @@ import {
   AlertCircle,
   Search,
   Download,
-  Filter,
   User,
   Calendar,
+  CheckSquare,
+  XSquare,
+  Zap,
 } from 'lucide-react';
 
 type FilterStatus = 'all' | 'submitted' | 'graded' | 'pending';
@@ -30,6 +33,13 @@ export const GradingDashboard: React.FC = () => {
   const [selectedSubmission, setSelectedSubmission] = useState<SubmissionWithStudent | null>(null);
   const [gradeInput, setGradeInput] = useState('');
   const [feedbackInput, setFeedbackInput] = useState('');
+
+  // Bulk grading state
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [showBulkModal, setShowBulkModal] = useState(false);
+  const [bulkGradeInput, setBulkGradeInput] = useState('');
+  const [bulkFeedbackInput, setBulkFeedbackInput] = useState('');
+  const [bulkGradingProgress, setBulkGradingProgress] = useState<{ current: number; total: number } | null>(null);
 
   // Fetch assignment details
   const { data: assignment } = useQuery({
@@ -58,24 +68,86 @@ export const GradingDashboard: React.FC = () => {
   });
 
   // Filter and search submissions
-  const filteredSubmissions = submissions?.filter((sub) => {
-    // Search filter
-    const matchesSearch =
-      sub.student.username.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      sub.student.name.toLowerCase().includes(searchTerm.toLowerCase());
+  const filteredSubmissions = useMemo(() => {
+    return submissions?.filter((sub) => {
+      // Search filter
+      const matchesSearch =
+        sub.student.username.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        sub.student.name.toLowerCase().includes(searchTerm.toLowerCase());
 
-    // Status filter
-    let matchesStatus = true;
-    if (filterStatus === 'graded') {
-      matchesStatus = sub.status === 'graded';
-    } else if (filterStatus === 'pending') {
-      matchesStatus = sub.status === 'submitted';
-    } else if (filterStatus === 'submitted') {
-      matchesStatus = sub.status !== 'graded';
+      // Status filter
+      let matchesStatus = true;
+      if (filterStatus === 'graded') {
+        matchesStatus = sub.status === 'graded';
+      } else if (filterStatus === 'pending') {
+        matchesStatus = sub.status === 'submitted';
+      } else if (filterStatus === 'submitted') {
+        matchesStatus = sub.status !== 'graded';
+      }
+
+      return matchesSearch && matchesStatus;
+    });
+  }, [submissions, searchTerm, filterStatus]);
+
+  // Get selected submissions
+  const selectedSubmissions = useMemo(() => {
+    return filteredSubmissions?.filter(s => selectedIds.has(s.id)) || [];
+  }, [filteredSubmissions, selectedIds]);
+
+  // Toggle submission selection
+  const toggleSelection = (id: number) => {
+    const newSelection = new Set(selectedIds);
+    if (newSelection.has(id)) {
+      newSelection.delete(id);
+    } else {
+      newSelection.add(id);
+    }
+    setSelectedIds(newSelection);
+  };
+
+  // Select all filtered submissions
+  const selectAllFiltered = () => {
+    if (!filteredSubmissions) return;
+    const newSelection = new Set(filteredSubmissions.map(s => s.id));
+    setSelectedIds(newSelection);
+  };
+
+  // Clear selection
+  const clearSelection = () => {
+    setSelectedIds(new Set());
+  };
+
+  // Execute bulk grading
+  const executeBulkGrade = async () => {
+    if (!bulkGradeInput || selectedIds.size === 0) return;
+
+    const points = Number(bulkGradeInput);
+    const total = selectedIds.size;
+    setBulkGradingProgress({ current: 0, total });
+
+    let current = 0;
+    for (const subId of selectedIds) {
+      try {
+        await assignmentService.gradeSubmission({
+          submission_id: subId,
+          points_earned: points,
+          feedback: bulkFeedbackInput || undefined,
+        });
+        current++;
+        setBulkGradingProgress({ current, total });
+      } catch {
+        // Continue with others if one fails
+      }
     }
 
-    return matchesSearch && matchesStatus;
-  });
+    // Refresh and clean up
+    queryClient.invalidateQueries({ queryKey: ['assignment-submissions', id] });
+    setShowBulkModal(false);
+    setBulkGradeInput('');
+    setBulkFeedbackInput('');
+    setBulkGradingProgress(null);
+    setSelectedIds(new Set());
+  };
 
   // Calculate statistics
   const stats = {
@@ -232,6 +304,33 @@ export const GradingDashboard: React.FC = () => {
             Graded
           </Button>
         </div>
+
+        <div className="flex gap-2 border-l border-gray-200 dark:border-gray-700 pl-4">
+          <Button variant="outline" size="sm" onClick={selectAllFiltered}>
+            <CheckSquare className="h-4 w-4 mr-1" />
+            Select All
+          </Button>
+          {selectedIds.size > 0 && (
+            <>
+              <Button variant="outline" size="sm" onClick={clearSelection}>
+                <XSquare className="h-4 w-4 mr-1" />
+                Clear ({selectedIds.size})
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  setBulkGradeInput('');
+                  setBulkFeedbackInput('');
+                  setShowBulkModal(true);
+                }}
+              >
+                <Zap className="h-4 w-4 mr-1" />
+                Bulk Grade
+              </Button>
+            </>
+          )}
+        </div>
       </div>
 
       {/* Submissions List */}
@@ -257,7 +356,9 @@ export const GradingDashboard: React.FC = () => {
               className={`cursor-pointer transition-colors ${
                 selectedSubmission?.id === submission.id
                   ? 'border-blue-500 ring-2 ring-blue-200'
-                  : 'hover:border-gray-400'
+                  : selectedIds.has(submission.id)
+                    ? 'border-blue-300 bg-blue-50 dark:bg-blue-900/20'
+                    : 'hover:border-gray-400'
               }`}
               onClick={() => {
                 setSelectedSubmission(submission);
@@ -268,6 +369,16 @@ export const GradingDashboard: React.FC = () => {
               <CardContent className="p-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-4">
+                    <input
+                      type="checkbox"
+                      checked={selectedIds.has(submission.id)}
+                      onChange={(e) => {
+                        e.stopPropagation();
+                        toggleSelection(submission.id);
+                      }}
+                      onClick={(e) => e.stopPropagation()}
+                      className="h-5 w-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                    />
                     <div className="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900 flex items-center justify-center">
                       <User className="h-5 w-5 text-blue-600 dark:text-blue-400" />
                     </div>
@@ -374,6 +485,143 @@ export const GradingDashboard: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Bulk Grading Modal */}
+      <Modal
+        isOpen={showBulkModal}
+        onClose={() => {
+          if (!bulkGradingProgress) {
+            setShowBulkModal(false);
+            setBulkGradeInput('');
+            setBulkFeedbackInput('');
+          }
+        }}
+        title="Bulk Grade Submissions"
+      >
+        <div className="space-y-4">
+          <p className="text-gray-600 dark:text-gray-400">
+            Apply the same grade to{' '}
+            <span className="font-semibold text-gray-900 dark:text-white">
+              {selectedIds.size} selected submission{selectedIds.size !== 1 ? 's' : ''}
+            </span>.
+          </p>
+
+          {/* Quick grade buttons */}
+          <div className="flex flex-wrap gap-2">
+            <span className="text-sm text-gray-500 mr-2">Quick:</span>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setBulkGradeInput(String(assignment?.max_points || 100))}
+            >
+              Full Marks ({assignment?.max_points})
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setBulkGradeInput(String(Math.round((assignment?.max_points || 100) * 0.9)))}
+            >
+              90%
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setBulkGradeInput(String(Math.round((assignment?.max_points || 100) * 0.8)))}
+            >
+              80%
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setBulkGradeInput(String(Math.round((assignment?.max_points || 100) * 0.7)))}
+            >
+              70%
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setBulkGradeInput('0')}
+            >
+              Zero
+            </Button>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Label htmlFor="bulk-grade">Points:</Label>
+            <Input
+              id="bulk-grade"
+              type="number"
+              min="0"
+              max={assignment?.max_points}
+              value={bulkGradeInput}
+              onChange={(e) => setBulkGradeInput(e.target.value)}
+              className="w-24"
+              placeholder="0"
+              disabled={!!bulkGradingProgress}
+            />
+            <span className="text-gray-600 dark:text-gray-400">/ {assignment?.max_points}</span>
+          </div>
+
+          <div>
+            <Label htmlFor="bulk-feedback">Feedback (optional, applied to all)</Label>
+            <textarea
+              id="bulk-feedback"
+              value={bulkFeedbackInput}
+              onChange={(e) => setBulkFeedbackInput(e.target.value)}
+              rows={3}
+              className="w-full mt-1 px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
+              placeholder="Optional feedback..."
+              disabled={!!bulkGradingProgress}
+            />
+          </div>
+
+          {/* Progress indicator */}
+          {bulkGradingProgress && (
+            <div className="space-y-2">
+              <div className="flex justify-between text-sm">
+                <span>Grading...</span>
+                <span>{bulkGradingProgress.current} / {bulkGradingProgress.total}</span>
+              </div>
+              <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
+                <div
+                  className="bg-blue-600 h-2 rounded-full transition-all"
+                  style={{ width: `${(bulkGradingProgress.current / bulkGradingProgress.total) * 100}%` }}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Warning */}
+          <div className="flex items-start gap-2 p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg">
+            <AlertCircle className="h-5 w-5 text-yellow-600 flex-shrink-0 mt-0.5" />
+            <p className="text-sm text-yellow-800 dark:text-yellow-200">
+              This will overwrite any existing grades for the selected submissions.
+            </p>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-4 border-t border-gray-200 dark:border-gray-700">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setShowBulkModal(false);
+                setBulkGradeInput('');
+                setBulkFeedbackInput('');
+              }}
+              disabled={!!bulkGradingProgress}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              onClick={executeBulkGrade}
+              disabled={!bulkGradeInput || !!bulkGradingProgress}
+            >
+              <Zap className="h-4 w-4 mr-2" />
+              {bulkGradingProgress ? 'Grading...' : `Grade ${selectedIds.size} Submission${selectedIds.size !== 1 ? 's' : ''}`}
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 };

@@ -37,6 +37,29 @@ export interface VMTemplateConfig {
   is_active: boolean;
 }
 
+export interface VMSchedule {
+  id: number;
+  environment_id: number;
+  course_id?: number;
+  schedule_type: 'start' | 'stop';
+  time: string; // HH:MM format
+  days: string[]; // ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
+  is_active: boolean;
+  created_date: string;
+}
+
+export interface VMSnapshot {
+  id: number;
+  environment_id: number;
+  vmid: number;
+  node: string;
+  name: string;
+  description?: string;
+  size_bytes?: number;
+  created_date: string;
+  status: 'creating' | 'ready' | 'restoring' | 'deleting' | 'error';
+}
+
 export interface AdminUser {
   id: number;
   username: string;
@@ -300,6 +323,44 @@ class AdminService {
 
   async deleteVMTemplateConfig(id: number): Promise<void> {
     return apiClient.delete(`/admin/vm-templates/${id}`);
+  }
+
+  // VM Scheduling
+  async getVMSchedules(courseId?: number): Promise<VMSchedule[]> {
+    const params = courseId ? `?course_id=${courseId}` : '';
+    const response = await apiClient.get<{ schedules: VMSchedule[] }>(`/admin/vm-schedules${params}`);
+    return response.schedules;
+  }
+
+  async createVMSchedule(schedule: Omit<VMSchedule, 'id' | 'created_date'>): Promise<VMSchedule> {
+    return apiClient.post('/admin/vm-schedules', schedule);
+  }
+
+  async updateVMSchedule(id: number, schedule: Partial<VMSchedule>): Promise<VMSchedule> {
+    return apiClient.put(`/admin/vm-schedules/${id}`, schedule);
+  }
+
+  async deleteVMSchedule(id: number): Promise<void> {
+    return apiClient.delete(`/admin/vm-schedules/${id}`);
+  }
+
+  // VM Snapshots
+  async getVMSnapshots(environmentId?: number): Promise<VMSnapshot[]> {
+    const params = environmentId ? `?environment_id=${environmentId}` : '';
+    const response = await apiClient.get<{ snapshots: VMSnapshot[] }>(`/admin/vm-snapshots${params}`);
+    return response.snapshots;
+  }
+
+  async createVMSnapshot(data: { environment_id: number; name: string; description?: string }): Promise<VMSnapshot> {
+    return apiClient.post('/admin/vm-snapshots', data);
+  }
+
+  async restoreVMSnapshot(snapshotId: number): Promise<{ message: string }> {
+    return apiClient.post(`/admin/vm-snapshots/${snapshotId}/restore`);
+  }
+
+  async deleteVMSnapshot(snapshotId: number): Promise<void> {
+    return apiClient.delete(`/admin/vm-snapshots/${snapshotId}`);
   }
 }
 
