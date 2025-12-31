@@ -6,6 +6,7 @@ import { Button } from '@/components/common/Button/Button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Modal } from '@/components/common/Modal/Modal';
+import { UserActivityLogs } from '@/components/admin/UserActivityLogs';
 import {
   Users,
   Search,
@@ -19,6 +20,9 @@ import {
   AlertCircle,
   CheckCircle,
   XCircle,
+  Activity,
+  Key,
+  Copy,
 } from 'lucide-react';
 
 type RoleFilter = 'all' | 'admin' | 'instructor' | 'student';
@@ -53,6 +57,8 @@ export const UserManagement: React.FC = () => {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isBulkImportModalOpen, setIsBulkImportModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [isActivityModalOpen, setIsActivityModalOpen] = useState(false);
+  const [isPasswordResetModalOpen, setIsPasswordResetModalOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState<AdminUser | null>(null);
   const [formData, setFormData] = useState<UserFormData>(initialFormData);
   const [bulkImportText, setBulkImportText] = useState('');
@@ -61,6 +67,8 @@ export const UserManagement: React.FC = () => {
     failed: number;
     errors: string[];
   } | null>(null);
+  const [newPassword, setNewPassword] = useState('');
+  const [generatedPassword, setGeneratedPassword] = useState<string | null>(null);
 
   // Fetch users
   const { data: users, isLoading } = useQuery({
@@ -107,6 +115,20 @@ export const UserManagement: React.FC = () => {
         failed: result.results.failed,
         errors: result.results.errors,
       });
+    },
+  });
+
+  const resetPasswordMutation = useMutation({
+    mutationFn: ({ userId, password }: { userId: number; password?: string }) =>
+      adminService.resetUserPassword(userId, password),
+    onSuccess: (result) => {
+      if (result.temporary_password) {
+        setGeneratedPassword(result.temporary_password);
+      } else {
+        setIsPasswordResetModalOpen(false);
+        setNewPassword('');
+        setSelectedUser(null);
+      }
     },
   });
 
@@ -281,6 +303,34 @@ export const UserManagement: React.FC = () => {
       default:
         return 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300';
     }
+  };
+
+  // Open activity logs modal
+  const openActivityModal = (user: AdminUser) => {
+    setSelectedUser(user);
+    setIsActivityModalOpen(true);
+  };
+
+  // Open password reset modal
+  const openPasswordResetModal = (user: AdminUser) => {
+    setSelectedUser(user);
+    setNewPassword('');
+    setGeneratedPassword(null);
+    setIsPasswordResetModalOpen(true);
+  };
+
+  // Handle password reset
+  const handlePasswordReset = () => {
+    if (!selectedUser) return;
+    resetPasswordMutation.mutate({
+      userId: selectedUser.id,
+      password: newPassword || undefined, // If empty, backend generates one
+    });
+  };
+
+  // Copy to clipboard
+  const copyToClipboard = (text: string) => {
+    navigator.clipboard.writeText(text);
   };
 
   if (isLoading) {
@@ -490,11 +540,28 @@ export const UserManagement: React.FC = () => {
                         {user.course_count ?? 0}
                       </td>
                       <td className="px-4 py-4">
-                        <div className="flex justify-end gap-2">
+                        <div className="flex justify-end gap-1">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => openActivityModal(user)}
+                            title="View Activity"
+                          >
+                            <Activity className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => openPasswordResetModal(user)}
+                            title="Reset Password"
+                          >
+                            <Key className="h-4 w-4" />
+                          </Button>
                           <Button
                             variant="ghost"
                             size="sm"
                             onClick={() => openEditModal(user)}
+                            title="Edit User"
                           >
                             <Edit2 className="h-4 w-4" />
                           </Button>
@@ -506,6 +573,7 @@ export const UserManagement: React.FC = () => {
                               setIsDeleteModalOpen(true);
                             }}
                             className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                            title="Delete User"
                           >
                             <Trash2 className="h-4 w-4" />
                           </Button>
@@ -802,6 +870,138 @@ jsmith,jane@example.com,Jane,Smith,instructor"
               Import Users
             </Button>
           </div>
+        </div>
+      </Modal>
+
+      {/* Activity Logs Modal */}
+      <Modal
+        isOpen={isActivityModalOpen}
+        onClose={() => {
+          setIsActivityModalOpen(false);
+          setSelectedUser(null);
+        }}
+        title={`Activity Logs - ${selectedUser?.first_name} ${selectedUser?.last_name}`}
+      >
+        <div className="min-w-[500px]">
+          {selectedUser && (
+            <UserActivityLogs userId={selectedUser.id} showTitle={false} limit={50} />
+          )}
+          <div className="flex justify-end pt-4 mt-4 border-t border-gray-200 dark:border-gray-700">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setIsActivityModalOpen(false);
+                setSelectedUser(null);
+              }}
+            >
+              Close
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Password Reset Modal */}
+      <Modal
+        isOpen={isPasswordResetModalOpen}
+        onClose={() => {
+          setIsPasswordResetModalOpen(false);
+          setSelectedUser(null);
+          setNewPassword('');
+          setGeneratedPassword(null);
+        }}
+        title={`Reset Password - ${selectedUser?.first_name} ${selectedUser?.last_name}`}
+      >
+        <div className="space-y-4">
+          {generatedPassword ? (
+            // Show generated password
+            <div className="space-y-4">
+              <div className="p-4 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg">
+                <p className="text-sm text-green-700 dark:text-green-300 mb-2">
+                  Password reset successfully! Here is the new temporary password:
+                </p>
+                <div className="flex items-center gap-2">
+                  <code className="flex-1 px-3 py-2 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 rounded font-mono text-lg">
+                    {generatedPassword}
+                  </code>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => copyToClipboard(generatedPassword)}
+                    title="Copy to clipboard"
+                  >
+                    <Copy className="h-4 w-4" />
+                  </Button>
+                </div>
+                <p className="text-xs text-green-600 dark:text-green-400 mt-2">
+                  Please share this password securely with the user. They should change it on first login.
+                </p>
+              </div>
+              <div className="flex justify-end">
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    setIsPasswordResetModalOpen(false);
+                    setSelectedUser(null);
+                    setNewPassword('');
+                    setGeneratedPassword(null);
+                  }}
+                >
+                  Done
+                </Button>
+              </div>
+            </div>
+          ) : (
+            // Password reset form
+            <>
+              <p className="text-sm text-gray-600 dark:text-gray-400">
+                Reset password for <strong>{selectedUser?.username}</strong>.
+                Leave blank to auto-generate a temporary password.
+              </p>
+
+              <div>
+                <Label htmlFor="new_password">New Password (optional)</Label>
+                <Input
+                  id="new_password"
+                  type="password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Leave blank to auto-generate"
+                />
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                  If provided, must be at least 8 characters.
+                </p>
+              </div>
+
+              {resetPasswordMutation.isError && (
+                <div className="p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
+                  <p className="text-sm text-red-700 dark:text-red-300">
+                    Failed to reset password. Please try again.
+                  </p>
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-4">
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setIsPasswordResetModalOpen(false);
+                    setSelectedUser(null);
+                    setNewPassword('');
+                  }}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  variant="primary"
+                  onClick={handlePasswordReset}
+                  isLoading={resetPasswordMutation.isPending}
+                >
+                  <Key className="h-4 w-4 mr-2" />
+                  Reset Password
+                </Button>
+              </div>
+            </>
+          )}
         </div>
       </Modal>
     </div>
