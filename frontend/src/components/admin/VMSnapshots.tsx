@@ -14,7 +14,6 @@ import {
   HardDrive,
   Clock,
   AlertCircle,
-  CheckCircle,
   Loader2,
 } from 'lucide-react';
 

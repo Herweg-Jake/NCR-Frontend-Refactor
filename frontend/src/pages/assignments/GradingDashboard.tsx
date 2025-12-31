@@ -19,7 +19,11 @@ import {
   CheckSquare,
   XSquare,
   Zap,
+  ListChecks,
+  ChevronRight,
 } from 'lucide-react';
+import { RubricGrading } from '@/components/grading/RubricGrading';
+import { RubricScore } from '@/services/api/assignments';
 
 type FilterStatus = 'all' | 'submitted' | 'graded' | 'pending';
 
@@ -40,6 +44,11 @@ export const GradingDashboard: React.FC = () => {
   const [bulkGradeInput, setBulkGradeInput] = useState('');
   const [bulkFeedbackInput, setBulkFeedbackInput] = useState('');
   const [bulkGradingProgress, setBulkGradingProgress] = useState<{ current: number; total: number } | null>(null);
+
+  // Rubric grading state
+  const [showRubricModal, setShowRubricModal] = useState(false);
+  const [rubricScores, setRubricScores] = useState<RubricScore[]>([]);
+  const [rubricTotal, setRubricTotal] = useState(0);
 
   // Fetch assignment details
   const { data: assignment } = useQuery({
@@ -89,10 +98,6 @@ export const GradingDashboard: React.FC = () => {
     });
   }, [submissions, searchTerm, filterStatus]);
 
-  // Get selected submissions
-  const selectedSubmissions = useMemo(() => {
-    return filteredSubmissions?.filter(s => selectedIds.has(s.id)) || [];
-  }, [filteredSubmissions, selectedIds]);
 
   // Toggle submission selection
   const toggleSelection = (id: number) => {
@@ -480,6 +485,16 @@ export const GradingDashboard: React.FC = () => {
                   <CheckCircle className="h-4 w-4 mr-2" />
                   {selectedSubmission.grade ? 'Update Grade' : 'Save Grade'}
                 </Button>
+
+                <Button
+                  variant="outline"
+                  onClick={() => setShowRubricModal(true)}
+                  title="Use rubric grading"
+                >
+                  <ListChecks className="h-4 w-4 mr-1" />
+                  Rubric
+                  <ChevronRight className="h-4 w-4 ml-1" />
+                </Button>
               </div>
             </div>
           </div>
@@ -619,6 +634,62 @@ export const GradingDashboard: React.FC = () => {
               <Zap className="h-4 w-4 mr-2" />
               {bulkGradingProgress ? 'Grading...' : `Grade ${selectedIds.size} Submission${selectedIds.size !== 1 ? 's' : ''}`}
             </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Rubric Grading Modal */}
+      <Modal
+        isOpen={showRubricModal}
+        onClose={() => setShowRubricModal(false)}
+        title="Rubric Grading"
+        size="lg"
+      >
+        <div className="space-y-4">
+          {selectedSubmission && (
+            <div className="flex items-center gap-3 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+              <User className="h-5 w-5 text-blue-600" />
+              <div>
+                <p className="font-medium text-gray-900 dark:text-white">
+                  {selectedSubmission.student.name}
+                </p>
+                <p className="text-sm text-gray-500">
+                  Submitted {new Date(selectedSubmission.submitted_date).toLocaleString()}
+                </p>
+              </div>
+            </div>
+          )}
+
+          <RubricGrading
+            assignmentId={Number(id)}
+            maxPoints={assignment?.max_points || 100}
+            onScoresChange={(scores, total) => {
+              setRubricScores(scores);
+              setRubricTotal(total);
+            }}
+            initialScores={rubricScores}
+          />
+
+          <div className="flex justify-between items-center pt-4 border-t border-gray-200 dark:border-gray-700">
+            <p className="text-sm text-gray-600 dark:text-gray-400">
+              Total: <span className="font-bold text-gray-900 dark:text-white">{rubricTotal}</span> / {assignment?.max_points}
+            </p>
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={() => setShowRubricModal(false)}>
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  // Apply rubric total to grade
+                  setGradeInput(rubricTotal.toString());
+                  setShowRubricModal(false);
+                }}
+              >
+                <CheckCircle className="h-4 w-4 mr-2" />
+                Apply Score
+              </Button>
+            </div>
           </div>
         </div>
       </Modal>

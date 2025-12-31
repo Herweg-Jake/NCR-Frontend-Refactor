@@ -93,6 +93,30 @@ export interface GradeSubmission {
   submission_id: number;
   points_earned: number;
   feedback?: string;
+  rubric_scores?: RubricScore[];
+}
+
+// Rubric types for structured grading
+export interface RubricCriterion {
+  id: number;
+  name: string;
+  description?: string;
+  max_points: number;
+  order: number;
+}
+
+export interface RubricScore {
+  criterion_id: number;
+  points: number;
+  comment?: string;
+}
+
+export interface Rubric {
+  id: number;
+  assignment_id: number;
+  name: string;
+  criteria: RubricCriterion[];
+  total_points: number;
 }
 
 // ============================================================================
@@ -189,6 +213,34 @@ class AssignmentService {
    */
   async gradeSubmission(gradeData: GradeSubmission): Promise<{ message: string }> {
     return apiClient.post(`/submissions/${gradeData.submission_id}/grade`, gradeData);
+  }
+
+  /**
+   * Get rubric for an assignment
+   */
+  async getAssignmentRubric(assignmentId: number): Promise<Rubric | null> {
+    try {
+      return await apiClient.get<Rubric>(`/assignments/${assignmentId}/rubric`);
+    } catch {
+      return null; // No rubric exists
+    }
+  }
+
+  /**
+   * Create or update rubric for an assignment
+   */
+  async saveAssignmentRubric(
+    assignmentId: number,
+    rubric: { name: string; criteria: Omit<RubricCriterion, 'id'>[] }
+  ): Promise<Rubric> {
+    return apiClient.post(`/assignments/${assignmentId}/rubric`, rubric);
+  }
+
+  /**
+   * Delete rubric from an assignment
+   */
+  async deleteAssignmentRubric(assignmentId: number): Promise<{ message: string }> {
+    return apiClient.delete(`/assignments/${assignmentId}/rubric`);
   }
 }
 

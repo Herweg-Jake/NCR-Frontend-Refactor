@@ -259,13 +259,18 @@ Components created:
 - `pages/assignments/AssignmentEditor.tsx` - Create/edit assignments
 - `pages/assignments/AssignmentView.tsx` - View assignment and submit
 
-### 7.2 Student Submission Interface
-- [ ] Create SubmissionForm.tsx component
-- [ ] Add file upload with drag-and-drop
-- [ ] Add text submission option
-- [ ] Show submission status and history
-- [ ] Add submission editing before deadline
-- [ ] Add confirmation dialog
+### 7.2 Student Submission Interface ✅
+- [x] Create SubmissionForm.tsx component ✅
+- [x] Add file upload with drag-and-drop ✅
+- [x] Add text submission option ✅
+- [x] Show submission status and history ✅
+- [x] Add submission editing before deadline ✅
+- [x] Add confirmation dialog ✅
+
+Components created:
+- `components/submissions/SubmissionForm.tsx` - File/text submission with drag-drop
+- `components/submissions/SubmissionHistory.tsx` - Submission status and history
+- Integrated into AssignmentView.tsx
 
 ### 7.3 Instructor Grading Interface ✅
 - [x] Create GradingDashboard.tsx component ✅
@@ -275,10 +280,14 @@ Components created:
 - [x] Feedback input ✅
 - [x] Export grades to CSV ✅
 - [x] Statistics dashboard (total, graded, pending, average) ✅
-- [ ] Bulk grading operations
+- [x] Bulk grading operations ✅
 - [ ] Rubric-based grading
 
 Route: `/assignments/:id/submissions`
+Features:
+- Select multiple submissions with checkboxes
+- Bulk grade with quick grade buttons (Full, 90%, 80%, etc.)
+- Progress indicator during batch grading
 
 ### 7.4 Enhanced Monitoring ✅
 - [x] Add historical metrics charts (using recharts) ✅
@@ -300,8 +309,8 @@ Features:
 ### 7.5 User Management Enhancements ✅
 - [x] Bulk user import (CSV upload) ✅
 - [x] User search and filtering ✅
-- [ ] User activity logs view
-- [ ] Password reset by admin
+- [x] User activity logs view ✅
+- [x] Password reset by admin ✅
 - [x] User disable/enable without delete ✅
 
 Component: `pages/admin/UserManagement.tsx`
@@ -312,14 +321,18 @@ Features:
 - Bulk import via CSV format
 - Export users to CSV
 - User statistics dashboard
+- Activity logs modal with event grouping
+- Password reset with auto-generate option
 Route: `/admin/users`
+
+Additional component: `components/admin/UserActivityLogs.tsx`
 
 ### 7.6 VM Management Enhancements ✅
 - [x] Bulk VM operations (start/stop multiple) ✅
-- [ ] VM template management UI
+- [x] VM template management UI ✅
 - [x] VM resource usage graphs ✅
-- [ ] VM scheduling (auto start/stop)
-- [ ] VM snapshot management
+- [x] VM scheduling (auto start/stop) ✅
+- [x] VM snapshot management ✅
 
 Component: `pages/admin/VMManagement.tsx`
 Features:
@@ -328,9 +341,15 @@ Features:
 - VM status distribution chart
 - Student usage ranking chart
 - Individual VM controls
-- VM statistics modal with usage metrics
+- VM statistics modal with tabs (Statistics, Schedule, Snapshots)
 - Filter by status and search
 Route: `/admin/vms`
+
+Additional components:
+- `pages/admin/VMTemplateManagement.tsx` - Template CRUD with resource specs
+- `components/admin/VMScheduling.tsx` - Auto start/stop schedules
+- `components/admin/VMSnapshots.tsx` - Snapshot create/restore/delete
+Route: `/admin/templates`
 
 ---
 
