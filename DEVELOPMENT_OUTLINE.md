@@ -251,8 +251,8 @@ Documentation: `docs/QUALITY_GATES.md`
 - [x] Integrate with assignments API ✅
 - [x] Create AssignmentView.tsx for viewing/submitting ✅
 - [x] Add assignment routes to App.tsx ✅
+- [x] Add preview mode ✅
 - [ ] Add file attachment for assignment materials
-- [ ] Add preview mode
 - [ ] Add task reordering (drag and drop)
 
 Components created:
@@ -281,13 +281,17 @@ Components created:
 - [x] Export grades to CSV ✅
 - [x] Statistics dashboard (total, graded, pending, average) ✅
 - [x] Bulk grading operations ✅
-- [ ] Rubric-based grading
+- [x] Rubric-based grading ✅
 
 Route: `/assignments/:id/submissions`
 Features:
 - Select multiple submissions with checkboxes
 - Bulk grade with quick grade buttons (Full, 90%, 80%, etc.)
 - Progress indicator during batch grading
+- Rubric grading modal with criterion management
+
+Components:
+- `components/grading/RubricGrading.tsx` - Rubric creation and scoring
 
 ### 7.4 Enhanced Monitoring ✅
 - [x] Add historical metrics charts (using recharts) ✅

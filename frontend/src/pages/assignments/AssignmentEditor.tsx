@@ -14,6 +14,11 @@ import {
   Send,
   ArrowLeft,
   AlertCircle,
+  Eye,
+  Edit3,
+  Calendar,
+  CheckCircle,
+  Clock,
 } from 'lucide-react';
 
 interface TaskFormData {
@@ -261,8 +266,148 @@ export const AssignmentEditor: React.FC = () => {
             {isEditing ? 'Edit Assignment' : 'Create Assignment'}
           </h1>
         </div>
+        <Button
+          variant={showPreview ? 'primary' : 'outline'}
+          size="sm"
+          onClick={() => setShowPreview(!showPreview)}
+        >
+          {showPreview ? (
+            <>
+              <Edit3 className="h-4 w-4 mr-2" />
+              Edit
+            </>
+          ) : (
+            <>
+              <Eye className="h-4 w-4 mr-2" />
+              Preview
+            </>
+          )}
+        </Button>
       </div>
 
+      {/* Preview Mode */}
+      {showPreview ? (
+        <div className="space-y-6">
+          <Card>
+            <CardContent className="p-6">
+              {/* Preview Header */}
+              <div className="flex items-center gap-2 mb-4 text-sm text-blue-600 dark:text-blue-400">
+                <Eye className="h-4 w-4" />
+                <span>Preview Mode - This is how students will see the assignment</span>
+              </div>
+
+              {/* Title and Description */}
+              <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
+                {formData.title || 'Untitled Assignment'}
+              </h2>
+              {formData.description && (
+                <p className="text-gray-600 dark:text-gray-400 mb-6">
+                  {formData.description}
+                </p>
+              )}
+
+              {/* Meta Info */}
+              <div className="flex flex-wrap gap-4 mb-6 text-sm">
+                <div className="flex items-center gap-2 text-gray-600 dark:text-gray-400">
+                  <Calendar className="h-4 w-4" />
+                  <span>
+                    Due: {formData.due_date
+                      ? new Date(formData.due_date).toLocaleString()
+                      : 'No due date set'}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 text-gray-600 dark:text-gray-400">
+                  <CheckCircle className="h-4 w-4" />
+                  <span>{formData.max_points} points</span>
+                </div>
+                {formData.allow_late_submission && (
+                  <div className="flex items-center gap-2 text-orange-600 dark:text-orange-400">
+                    <Clock className="h-4 w-4" />
+                    <span>Late submissions: -{formData.late_penalty_percent}%</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Instructions */}
+              {formData.instructions && (
+                <div className="mb-6">
+                  <h3 className="font-semibold text-gray-900 dark:text-white mb-2">
+                    Instructions
+                  </h3>
+                  <div className="p-4 bg-gray-50 dark:bg-gray-800 rounded-lg whitespace-pre-wrap text-gray-700 dark:text-gray-300">
+                    {formData.instructions}
+                  </div>
+                </div>
+              )}
+
+              {/* Tasks Preview */}
+              {formData.tasks.length > 0 && (
+                <div>
+                  <h3 className="font-semibold text-gray-900 dark:text-white mb-3">
+                    Tasks ({formData.tasks.length})
+                  </h3>
+                  <div className="space-y-3">
+                    {formData.tasks.map((task, index) => (
+                      <div
+                        key={index}
+                        className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg"
+                      >
+                        <div className="flex justify-between items-start mb-2">
+                          <div className="flex items-center gap-2">
+                            <span className="w-6 h-6 flex items-center justify-center bg-blue-100 dark:bg-blue-900 text-blue-600 dark:text-blue-400 rounded-full text-sm font-medium">
+                              {index + 1}
+                            </span>
+                            <span className="font-medium text-gray-900 dark:text-white">
+                              {task.title || 'Untitled Task'}
+                            </span>
+                            {task.is_required && (
+                              <span className="text-xs px-2 py-0.5 bg-red-100 dark:bg-red-900 text-red-600 dark:text-red-400 rounded">
+                                Required
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-sm font-medium text-gray-600 dark:text-gray-400">
+                            {task.points} pts
+                          </span>
+                        </div>
+                        {task.description && (
+                          <p className="text-sm text-gray-600 dark:text-gray-400 ml-8">
+                            {task.description}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Empty State */}
+              {!formData.title && formData.tasks.length === 0 && (
+                <div className="text-center py-8 text-gray-500">
+                  <Eye className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                  <p>Start adding content to see the preview</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Preview Actions */}
+          <div className="flex justify-end gap-4">
+            <Button variant="outline" onClick={() => setShowPreview(false)}>
+              <Edit3 className="h-4 w-4 mr-2" />
+              Back to Editing
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => handleSave(false)}
+              isLoading={createMutation.isPending || updateMutation.isPending}
+            >
+              <Save className="h-4 w-4 mr-2" />
+              Save as Draft
+            </Button>
+          </div>
+        </div>
+      ) : (
       <div className="space-y-6">
         {/* Basic Information */}
         <Card>
@@ -525,6 +670,7 @@ export const AssignmentEditor: React.FC = () => {
           )}
         </div>
       </div>
+      )}
     </div>
   );
 };
