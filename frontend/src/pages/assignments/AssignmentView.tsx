@@ -5,7 +5,7 @@ import { useAuth } from '@/context/AuthContext';
 import { assignmentService } from '@/services/api/assignments';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/common/Card/Card';
 import { Button } from '@/components/common/Button/Button';
-import { StatusBadge } from '@/components/common/StatusBadge/StatusBadge';
+import { SubmissionForm } from '@/components/submissions/SubmissionForm';
 import {
   ArrowLeft,
   Calendar,
@@ -25,7 +25,6 @@ export const AssignmentView: React.FC = () => {
   const { user } = useAuth();
   const isInstructor = user?.role === 'instructor' || user?.role === 'admin';
 
-  const [submissionData, setSubmissionData] = useState<string>('');
   const [showSubmitForm, setShowSubmitForm] = useState(false);
 
   // Fetch assignment details
@@ -33,17 +32,6 @@ export const AssignmentView: React.FC = () => {
     queryKey: ['assignment', id],
     queryFn: () => assignmentService.getAssignment(Number(id)),
     enabled: !!id,
-  });
-
-  // Submit mutation
-  const submitMutation = useMutation({
-    mutationFn: (data: string) =>
-      assignmentService.submitAssignment(Number(id), { content: data }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['assignment', id] });
-      setShowSubmitForm(false);
-      setSubmissionData('');
-    },
   });
 
   // Publish mutation
@@ -308,45 +296,17 @@ export const AssignmentView: React.FC = () => {
                 )}
               </div>
             ) : showSubmitForm ? (
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                    Your Response
-                  </label>
-                  <textarea
-                    value={submissionData}
-                    onChange={(e) => setSubmissionData(e.target.value)}
-                    placeholder="Enter your submission..."
-                    rows={8}
-                    className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-800 dark:text-white"
-                  />
-                </div>
-
-                {dueStatus?.status === 'overdue' && assignment.allow_late_submission && (
-                  <div className="flex items-center gap-2 p-3 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg">
-                    <AlertTriangle className="h-5 w-5 text-yellow-600" />
-                    <span className="text-sm text-yellow-800 dark:text-yellow-200">
-                      This submission will be marked as late ({assignment.late_penalty_percent}%
-                      penalty)
-                    </span>
-                  </div>
-                )}
-
-                <div className="flex gap-3">
-                  <Button variant="outline" onClick={() => setShowSubmitForm(false)}>
-                    Cancel
-                  </Button>
-                  <Button
-                    variant="primary"
-                    onClick={() => submitMutation.mutate(submissionData)}
-                    isLoading={submitMutation.isPending}
-                    disabled={!submissionData.trim()}
-                  >
-                    <Send className="h-4 w-4 mr-2" />
-                    Submit
-                  </Button>
-                </div>
-              </div>
+              <SubmissionForm
+                assignmentId={Number(id)}
+                allowLateSubmission={assignment.allow_late_submission}
+                latePenaltyPercent={assignment.late_penalty_percent}
+                isOverdue={dueStatus?.status === 'overdue'}
+                onSuccess={() => {
+                  queryClient.invalidateQueries({ queryKey: ['assignment', id] });
+                  setShowSubmitForm(false);
+                }}
+                onCancel={() => setShowSubmitForm(false)}
+              />
             ) : (
               <div className="text-center py-8">
                 <FileText className="h-12 w-12 mx-auto mb-4 text-gray-400" />

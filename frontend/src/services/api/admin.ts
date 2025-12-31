@@ -16,6 +16,48 @@ export interface ProxmoxTemplate {
   name: string;
   type: 'qemu' | 'lxc';
   description?: string;
+  node?: string;
+  disk_size?: number;
+  memory?: number;
+  cores?: number;
+  created_date?: string;
+}
+
+export interface VMTemplateConfig {
+  id?: number;
+  name: string;
+  description?: string;
+  template_vmid: number;
+  node: string;
+  type: 'qemu' | 'lxc';
+  default_cores: number;
+  default_memory: number;
+  default_disk_size: number;
+  startup_script?: string;
+  is_active: boolean;
+}
+
+export interface VMSchedule {
+  id: number;
+  environment_id: number;
+  course_id?: number;
+  schedule_type: 'start' | 'stop';
+  time: string; // HH:MM format
+  days: string[]; // ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
+  is_active: boolean;
+  created_date: string;
+}
+
+export interface VMSnapshot {
+  id: number;
+  environment_id: number;
+  vmid: number;
+  node: string;
+  name: string;
+  description?: string;
+  size_bytes?: number;
+  created_date: string;
+  status: 'creating' | 'ready' | 'restoring' | 'deleting' | 'error';
 }
 
 export interface AdminUser {
@@ -51,6 +93,19 @@ export interface SystemStats {
     offline_nodes: number;
     error?: string;
   };
+}
+
+export interface UserActivityLog {
+  id: number;
+  user_id: number;
+  event_type: string;
+  description: string;
+  ip_address?: string;
+  user_agent?: string;
+  path?: string;
+  method?: string;
+  timestamp: string;
+  metadata?: Record<string, unknown>;
 }
 
 class AdminService {
@@ -222,6 +277,90 @@ class AdminService {
       email: user.email,
       courses: user.course_count || 0,
     }));
+  }
+
+  // User activity logs
+  async getUserActivityLogs(userId: number, limit = 50): Promise<UserActivityLog[]> {
+    const response = await apiClient.get<{ logs: UserActivityLog[] }>(
+      `/admin/users/${userId}/activity`,
+      { limit }
+    );
+    return response.logs;
+  }
+
+  // Get all recent activity logs (for admin dashboard)
+  async getRecentActivityLogs(limit = 100): Promise<UserActivityLog[]> {
+    const response = await apiClient.get<{ logs: UserActivityLog[] }>(
+      '/admin/activity-logs',
+      { limit }
+    );
+    return response.logs;
+  }
+
+  // Password reset by admin
+  async resetUserPassword(userId: number, newPassword?: string): Promise<{
+    message: string;
+    temporary_password?: string;
+  }> {
+    return apiClient.post(`/admin/users/${userId}/reset-password`, {
+      new_password: newPassword,
+    });
+  }
+
+  // VM Template management
+  async getVMTemplateConfigs(): Promise<VMTemplateConfig[]> {
+    const response = await apiClient.get<{ templates: VMTemplateConfig[] }>('/admin/vm-templates');
+    return response.templates;
+  }
+
+  async createVMTemplateConfig(config: Omit<VMTemplateConfig, 'id'>): Promise<VMTemplateConfig> {
+    return apiClient.post('/admin/vm-templates', config);
+  }
+
+  async updateVMTemplateConfig(id: number, config: Partial<VMTemplateConfig>): Promise<VMTemplateConfig> {
+    return apiClient.put(`/admin/vm-templates/${id}`, config);
+  }
+
+  async deleteVMTemplateConfig(id: number): Promise<void> {
+    return apiClient.delete(`/admin/vm-templates/${id}`);
+  }
+
+  // VM Scheduling
+  async getVMSchedules(courseId?: number): Promise<VMSchedule[]> {
+    const params = courseId ? `?course_id=${courseId}` : '';
+    const response = await apiClient.get<{ schedules: VMSchedule[] }>(`/admin/vm-schedules${params}`);
+    return response.schedules;
+  }
+
+  async createVMSchedule(schedule: Omit<VMSchedule, 'id' | 'created_date'>): Promise<VMSchedule> {
+    return apiClient.post('/admin/vm-schedules', schedule);
+  }
+
+  async updateVMSchedule(id: number, schedule: Partial<VMSchedule>): Promise<VMSchedule> {
+    return apiClient.put(`/admin/vm-schedules/${id}`, schedule);
+  }
+
+  async deleteVMSchedule(id: number): Promise<void> {
+    return apiClient.delete(`/admin/vm-schedules/${id}`);
+  }
+
+  // VM Snapshots
+  async getVMSnapshots(environmentId?: number): Promise<VMSnapshot[]> {
+    const params = environmentId ? `?environment_id=${environmentId}` : '';
+    const response = await apiClient.get<{ snapshots: VMSnapshot[] }>(`/admin/vm-snapshots${params}`);
+    return response.snapshots;
+  }
+
+  async createVMSnapshot(data: { environment_id: number; name: string; description?: string }): Promise<VMSnapshot> {
+    return apiClient.post('/admin/vm-snapshots', data);
+  }
+
+  async restoreVMSnapshot(snapshotId: number): Promise<{ message: string }> {
+    return apiClient.post(`/admin/vm-snapshots/${snapshotId}/restore`);
+  }
+
+  async deleteVMSnapshot(snapshotId: number): Promise<void> {
+    return apiClient.delete(`/admin/vm-snapshots/${snapshotId}`);
   }
 }
 

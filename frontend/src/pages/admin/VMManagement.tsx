@@ -5,11 +5,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/common/Ca
 import { Button } from '@/components/common/Button/Button';
 import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/common/Modal/Modal';
+import { VMScheduling } from '@/components/admin/VMScheduling';
+import { VMSnapshots } from '@/components/admin/VMSnapshots';
 import {
-  LineChart,
-  Line,
-  AreaChart,
-  Area,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -18,7 +16,6 @@ import {
   BarChart,
   Bar,
   Cell,
-  Legend,
 } from 'recharts';
 import {
   Server,
@@ -30,14 +27,14 @@ import {
   XSquare,
   AlertCircle,
   Activity,
-  Cpu,
-  HardDrive,
   Clock,
   Users,
   BarChart3,
+  Calendar,
+  Camera,
 } from 'lucide-react';
 import { VMStatus } from '@/types/vm';
-import { InstructorCourse, StudentEnvironment, StudentWithEnvironments } from '@/types/instructor';
+import { StudentEnvironment } from '@/types/instructor';
 
 type StatusFilter = 'all' | 'running' | 'stopped' | 'error';
 
@@ -61,6 +58,7 @@ export const VMManagement: React.FC = () => {
   const [bulkAction, setBulkAction] = useState<'start' | 'stop' | null>(null);
   const [showStatsModal, setShowStatsModal] = useState(false);
   const [selectedVM, setSelectedVM] = useState<VMWithContext | null>(null);
+  const [statsModalTab, setStatsModalTab] = useState<'stats' | 'schedule' | 'snapshots'>('stats');
 
   // Fetch courses
   const { data: courses, isLoading: coursesLoading } = useQuery({
@@ -644,78 +642,140 @@ export const VMManagement: React.FC = () => {
         onClose={() => {
           setShowStatsModal(false);
           setSelectedVM(null);
+          setStatsModalTab('stats');
         }}
-        title={`VM Statistics: ${selectedVM?.name || ''}`}
+        title={`VM Details: ${selectedVM?.name || ''}`}
       >
         {selectedVM && (
-          <div className="space-y-6">
-            {/* VM Info */}
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <p className="text-sm text-gray-500">Student</p>
-                <p className="font-medium text-gray-900 dark:text-white">{selectedVM.studentName}</p>
-              </div>
-              <div>
-                <p className="text-sm text-gray-500">Status</p>
-                <span
-                  className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(selectedVM.status)}`}
-                >
-                  {selectedVM.status.charAt(0).toUpperCase() + selectedVM.status.slice(1)}
-                </span>
-              </div>
-              <div>
-                <p className="text-sm text-gray-500">IP Address</p>
-                <p className="font-medium text-gray-900 dark:text-white">
-                  {selectedVM.ip_address || 'N/A'}
-                </p>
-              </div>
-              <div>
-                <p className="text-sm text-gray-500">VM Type</p>
-                <p className="font-medium text-gray-900 dark:text-white">
-                  {selectedVM.vm_type?.toUpperCase() || 'N/A'}
-                </p>
-              </div>
+          <div className="space-y-4 min-w-[500px]">
+            {/* Tab Navigation */}
+            <div className="flex gap-1 p-1 bg-gray-100 dark:bg-gray-800 rounded-lg">
+              <button
+                onClick={() => setStatsModalTab('stats')}
+                className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                  statsModalTab === 'stats'
+                    ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm'
+                    : 'text-gray-600 dark:text-gray-400 hover:text-gray-900'
+                }`}
+              >
+                <BarChart3 className="h-4 w-4" />
+                Statistics
+              </button>
+              <button
+                onClick={() => setStatsModalTab('schedule')}
+                className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                  statsModalTab === 'schedule'
+                    ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm'
+                    : 'text-gray-600 dark:text-gray-400 hover:text-gray-900'
+                }`}
+              >
+                <Calendar className="h-4 w-4" />
+                Schedule
+              </button>
+              <button
+                onClick={() => setStatsModalTab('snapshots')}
+                className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+                  statsModalTab === 'snapshots'
+                    ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm'
+                    : 'text-gray-600 dark:text-gray-400 hover:text-gray-900'
+                }`}
+              >
+                <Camera className="h-4 w-4" />
+                Snapshots
+              </button>
             </div>
 
-            {/* Usage Metrics */}
-            {selectedVM.uptime_metrics && (
-              <div className="border-t pt-4">
-                <h4 className="font-medium mb-4">Usage Metrics</h4>
+            {/* Statistics Tab */}
+            {statsModalTab === 'stats' && (
+              <div className="space-y-6">
+                {/* VM Info */}
                 <div className="grid grid-cols-2 gap-4">
-                  <div className="p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                    <p className="text-sm text-gray-500">Total Uptime</p>
-                    <p className="text-xl font-bold text-blue-600">
-                      {selectedVM.uptime_metrics.uptime_hours.toFixed(1)}h
+                  <div>
+                    <p className="text-sm text-gray-500">Student</p>
+                    <p className="font-medium text-gray-900 dark:text-white">{selectedVM.studentName}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-gray-500">Status</p>
+                    <span
+                      className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(selectedVM.status)}`}
+                    >
+                      {selectedVM.status.charAt(0).toUpperCase() + selectedVM.status.slice(1)}
+                    </span>
+                  </div>
+                  <div>
+                    <p className="text-sm text-gray-500">IP Address</p>
+                    <p className="font-medium text-gray-900 dark:text-white">
+                      {selectedVM.ip_address || 'N/A'}
                     </p>
                   </div>
-                  <div className="p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                    <p className="text-sm text-gray-500">Days Active</p>
-                    <p className="text-xl font-bold text-green-600">
-                      {selectedVM.uptime_metrics.days_active}
-                    </p>
-                  </div>
-                  <div className="p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                    <p className="text-sm text-gray-500">Avg Daily Usage</p>
-                    <p className="text-xl font-bold text-purple-600">
-                      {selectedVM.uptime_metrics.avg_usage_hours_per_day.toFixed(1)}h
-                    </p>
-                  </div>
-                  <div className="p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
-                    <p className="text-sm text-gray-500">Last 7 Days</p>
-                    <p className="text-xl font-bold text-orange-600">
-                      {selectedVM.uptime_metrics.last_7_days_usage_hours.toFixed(1)}h
+                  <div>
+                    <p className="text-sm text-gray-500">VM Type</p>
+                    <p className="font-medium text-gray-900 dark:text-white">
+                      {selectedVM.vm_type?.toUpperCase() || 'N/A'}
                     </p>
                   </div>
                 </div>
+
+                {/* Usage Metrics */}
+                {selectedVM.uptime_metrics && (
+                  <div className="border-t pt-4">
+                    <h4 className="font-medium mb-4">Usage Metrics</h4>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div className="p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
+                        <p className="text-sm text-gray-500">Total Uptime</p>
+                        <p className="text-xl font-bold text-blue-600">
+                          {selectedVM.uptime_metrics.uptime_hours.toFixed(1)}h
+                        </p>
+                      </div>
+                      <div className="p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
+                        <p className="text-sm text-gray-500">Days Active</p>
+                        <p className="text-xl font-bold text-green-600">
+                          {selectedVM.uptime_metrics.days_active}
+                        </p>
+                      </div>
+                      <div className="p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
+                        <p className="text-sm text-gray-500">Avg Daily Usage</p>
+                        <p className="text-xl font-bold text-purple-600">
+                          {selectedVM.uptime_metrics.avg_usage_hours_per_day.toFixed(1)}h
+                        </p>
+                      </div>
+                      <div className="p-3 bg-gray-50 dark:bg-gray-800 rounded-lg">
+                        <p className="text-sm text-gray-500">Last 7 Days</p>
+                        <p className="text-xl font-bold text-orange-600">
+                          {selectedVM.uptime_metrics.last_7_days_usage_hours.toFixed(1)}h
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
-            <div className="flex justify-end pt-4">
+            {/* Schedule Tab */}
+            {statsModalTab === 'schedule' && (
+              <VMScheduling
+                courseId={selectedVM.courseId}
+                environmentId={selectedVM.id}
+                showTitle={false}
+              />
+            )}
+
+            {/* Snapshots Tab */}
+            {statsModalTab === 'snapshots' && (
+              <VMSnapshots
+                environmentId={selectedVM.id}
+                vmName={selectedVM.name}
+                showTitle={false}
+              />
+            )}
+
+            <div className="flex justify-end pt-4 border-t border-gray-200 dark:border-gray-700">
               <Button
                 variant="outline"
                 onClick={() => {
                   setShowStatsModal(false);
                   setSelectedVM(null);
+                  setStatsModalTab('stats');
                 }}
               >
                 Close

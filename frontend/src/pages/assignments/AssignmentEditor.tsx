@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { assignmentService, AssignmentCreate, AssignmentTask } from '@/services/api/assignments';
+import { assignmentService, AssignmentCreate } from '@/services/api/assignments';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/common/Card/Card';
 import { Button } from '@/components/common/Button/Button';
 import { Input } from '@/components/ui/input';
@@ -14,6 +14,19 @@ import {
   Send,
   ArrowLeft,
   AlertCircle,
+  Eye,
+  Edit3,
+  Calendar,
+  CheckCircle,
+  Clock,
+  Upload,
+  FileText,
+  Image,
+  FileCode,
+  FileArchive,
+  Paperclip,
+  X,
+  Download,
 } from 'lucide-react';
 
 interface TaskFormData {
@@ -24,6 +37,30 @@ interface TaskFormData {
   is_required: boolean;
   order: number;
 }
+
+interface AttachmentFile {
+  id: string;
+  name: string;
+  size: number;
+  type: string;
+  file?: File; // For new uploads
+  url?: string; // For existing attachments
+}
+
+// Get appropriate icon for file type
+const getFileIcon = (type: string) => {
+  if (type.startsWith('image/')) return Image;
+  if (type.includes('zip') || type.includes('tar') || type.includes('rar')) return FileArchive;
+  if (type.includes('javascript') || type.includes('python') || type.includes('java') || type.includes('text/x-')) return FileCode;
+  return FileText;
+};
+
+// Format file size for display
+const formatFileSize = (bytes: number): string => {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+};
 
 interface FormData {
   title: string;
@@ -56,6 +93,45 @@ export const AssignmentEditor: React.FC = () => {
   const [formData, setFormData] = useState<FormData>(initialFormData);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [showPreview, setShowPreview] = useState(false);
+  const [attachments, setAttachments] = useState<AttachmentFile[]>([]);
+  const [isDragging, setIsDragging] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Handle file selection
+  const handleFileSelect = useCallback((selectedFiles: FileList | null) => {
+    if (!selectedFiles) return;
+
+    const newFiles: AttachmentFile[] = Array.from(selectedFiles).map(file => ({
+      id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      name: file.name,
+      size: file.size,
+      type: file.type,
+      file,
+    }));
+
+    setAttachments(prev => [...prev, ...newFiles]);
+  }, []);
+
+  // Handle drag events
+  const handleDragOver = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(true);
+  }, []);
+
+  const handleDragLeave = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(false);
+  }, []);
+
+  const handleDrop = useCallback((e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(false);
+    handleFileSelect(e.dataTransfer.files);
+  }, [handleFileSelect]);
+
+  const removeAttachment = (id: string) => {
+    setAttachments(prev => prev.filter(a => a.id !== id));
+  };
 
   // Fetch existing assignment if editing
   const { data: existingAssignment, isLoading } = useQuery({
@@ -261,8 +337,178 @@ export const AssignmentEditor: React.FC = () => {
             {isEditing ? 'Edit Assignment' : 'Create Assignment'}
           </h1>
         </div>
+        <Button
+          variant={showPreview ? 'primary' : 'outline'}
+          size="sm"
+          onClick={() => setShowPreview(!showPreview)}
+        >
+          {showPreview ? (
+            <>
+              <Edit3 className="h-4 w-4 mr-2" />
+              Edit
+            </>
+          ) : (
+            <>
+              <Eye className="h-4 w-4 mr-2" />
+              Preview
+            </>
+          )}
+        </Button>
       </div>
 
+      {/* Preview Mode */}
+      {showPreview ? (
+        <div className="space-y-6">
+          <Card>
+            <CardContent className="p-6">
+              {/* Preview Header */}
+              <div className="flex items-center gap-2 mb-4 text-sm text-blue-600 dark:text-blue-400">
+                <Eye className="h-4 w-4" />
+                <span>Preview Mode - This is how students will see the assignment</span>
+              </div>
+
+              {/* Title and Description */}
+              <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
+                {formData.title || 'Untitled Assignment'}
+              </h2>
+              {formData.description && (
+                <p className="text-gray-600 dark:text-gray-400 mb-6">
+                  {formData.description}
+                </p>
+              )}
+
+              {/* Meta Info */}
+              <div className="flex flex-wrap gap-4 mb-6 text-sm">
+                <div className="flex items-center gap-2 text-gray-600 dark:text-gray-400">
+                  <Calendar className="h-4 w-4" />
+                  <span>
+                    Due: {formData.due_date
+                      ? new Date(formData.due_date).toLocaleString()
+                      : 'No due date set'}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 text-gray-600 dark:text-gray-400">
+                  <CheckCircle className="h-4 w-4" />
+                  <span>{formData.max_points} points</span>
+                </div>
+                {formData.allow_late_submission && (
+                  <div className="flex items-center gap-2 text-orange-600 dark:text-orange-400">
+                    <Clock className="h-4 w-4" />
+                    <span>Late submissions: -{formData.late_penalty_percent}%</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Instructions */}
+              {formData.instructions && (
+                <div className="mb-6">
+                  <h3 className="font-semibold text-gray-900 dark:text-white mb-2">
+                    Instructions
+                  </h3>
+                  <div className="p-4 bg-gray-50 dark:bg-gray-800 rounded-lg whitespace-pre-wrap text-gray-700 dark:text-gray-300">
+                    {formData.instructions}
+                  </div>
+                </div>
+              )}
+
+              {/* Attachments Preview */}
+              {attachments.length > 0 && (
+                <div className="mb-6">
+                  <h3 className="font-semibold text-gray-900 dark:text-white mb-3 flex items-center gap-2">
+                    <Paperclip className="h-4 w-4" />
+                    Materials ({attachments.length})
+                  </h3>
+                  <div className="grid gap-2">
+                    {attachments.map((attachment) => {
+                      const FileIcon = getFileIcon(attachment.type);
+                      return (
+                        <div
+                          key={attachment.id}
+                          className="flex items-center gap-3 p-3 bg-gray-50 dark:bg-gray-800 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 cursor-pointer"
+                        >
+                          <FileIcon className="h-5 w-5 text-blue-500" />
+                          <span className="flex-1 text-sm text-gray-900 dark:text-white">
+                            {attachment.name}
+                          </span>
+                          <span className="text-xs text-gray-500">
+                            {formatFileSize(attachment.size)}
+                          </span>
+                          <Download className="h-4 w-4 text-gray-400" />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Tasks Preview */}
+              {formData.tasks.length > 0 && (
+                <div>
+                  <h3 className="font-semibold text-gray-900 dark:text-white mb-3">
+                    Tasks ({formData.tasks.length})
+                  </h3>
+                  <div className="space-y-3">
+                    {formData.tasks.map((task, index) => (
+                      <div
+                        key={index}
+                        className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg"
+                      >
+                        <div className="flex justify-between items-start mb-2">
+                          <div className="flex items-center gap-2">
+                            <span className="w-6 h-6 flex items-center justify-center bg-blue-100 dark:bg-blue-900 text-blue-600 dark:text-blue-400 rounded-full text-sm font-medium">
+                              {index + 1}
+                            </span>
+                            <span className="font-medium text-gray-900 dark:text-white">
+                              {task.title || 'Untitled Task'}
+                            </span>
+                            {task.is_required && (
+                              <span className="text-xs px-2 py-0.5 bg-red-100 dark:bg-red-900 text-red-600 dark:text-red-400 rounded">
+                                Required
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-sm font-medium text-gray-600 dark:text-gray-400">
+                            {task.points} pts
+                          </span>
+                        </div>
+                        {task.description && (
+                          <p className="text-sm text-gray-600 dark:text-gray-400 ml-8">
+                            {task.description}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Empty State */}
+              {!formData.title && formData.tasks.length === 0 && (
+                <div className="text-center py-8 text-gray-500">
+                  <Eye className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                  <p>Start adding content to see the preview</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Preview Actions */}
+          <div className="flex justify-end gap-4">
+            <Button variant="outline" onClick={() => setShowPreview(false)}>
+              <Edit3 className="h-4 w-4 mr-2" />
+              Back to Editing
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => handleSave(false)}
+              isLoading={createMutation.isPending || updateMutation.isPending}
+            >
+              <Save className="h-4 w-4 mr-2" />
+              Save as Draft
+            </Button>
+          </div>
+        </div>
+      ) : (
       <div className="space-y-6">
         {/* Basic Information */}
         <Card>
@@ -381,6 +627,89 @@ export const AssignmentEditor: React.FC = () => {
                 </div>
               )}
             </div>
+          </CardContent>
+        </Card>
+
+        {/* Attachments */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <CardTitle className="flex items-center gap-2">
+                <Paperclip className="h-5 w-5" />
+                Attachments
+              </CardTitle>
+              <span className="text-sm text-gray-500">
+                {attachments.length} file{attachments.length !== 1 ? 's' : ''}
+              </span>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {/* Drag and drop zone */}
+            <div
+              className={`border-2 border-dashed rounded-lg p-6 text-center transition-colors ${
+                isDragging
+                  ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20'
+                  : 'border-gray-300 dark:border-gray-600'
+              }`}
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
+            >
+              <Upload className="h-8 w-8 mx-auto mb-3 text-gray-400" />
+              <p className="text-gray-600 dark:text-gray-400 mb-2">
+                Drag and drop files here, or{' '}
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="text-blue-600 hover:text-blue-700 font-medium"
+                >
+                  browse
+                </button>
+              </p>
+              <p className="text-xs text-gray-500">
+                PDF, Word, images, or any other materials for students
+              </p>
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                className="hidden"
+                onChange={(e) => handleFileSelect(e.target.files)}
+              />
+            </div>
+
+            {/* Attachment list */}
+            {attachments.length > 0 && (
+              <div className="mt-4 space-y-2">
+                {attachments.map((attachment) => {
+                  const FileIcon = getFileIcon(attachment.type);
+                  return (
+                    <div
+                      key={attachment.id}
+                      className="flex items-center gap-3 p-3 bg-gray-50 dark:bg-gray-800 rounded-lg group"
+                    >
+                      <FileIcon className="h-5 w-5 text-gray-500 flex-shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
+                          {attachment.name}
+                        </p>
+                        <p className="text-xs text-gray-500">
+                          {formatFileSize(attachment.size)}
+                        </p>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => removeAttachment(attachment.id)}
+                        className="opacity-0 group-hover:opacity-100 text-red-600 hover:text-red-700"
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </CardContent>
         </Card>
 
@@ -525,6 +854,7 @@ export const AssignmentEditor: React.FC = () => {
           )}
         </div>
       </div>
+      )}
     </div>
   );
 };
