@@ -252,7 +252,7 @@ Documentation: `docs/QUALITY_GATES.md`
 - [x] Create AssignmentView.tsx for viewing/submitting ✅
 - [x] Add assignment routes to App.tsx ✅
 - [x] Add preview mode ✅
-- [ ] Add file attachment for assignment materials
+- [x] Add file attachment for assignment materials ✅
 - [ ] Add task reordering (drag and drop)
 
 Components created:
