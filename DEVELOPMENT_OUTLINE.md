@@ -238,10 +238,10 @@ Documentation: `docs/QUALITY_GATES.md`
 
 ---
 
-## Phase 7: Missing UI Features
+## Phase 7: Missing UI Features ✅ COMPLETE
 
 **Priority: MEDIUM - Enhances user experience**
-**Status: IN PROGRESS**
+**Status: COMPLETE**
 
 ### 7.1 Assignment Editor UI ✅
 - [x] Create AssignmentEditor.tsx component ✅
@@ -253,7 +253,7 @@ Documentation: `docs/QUALITY_GATES.md`
 - [x] Add assignment routes to App.tsx ✅
 - [x] Add preview mode ✅
 - [x] Add file attachment for assignment materials ✅
-- [ ] Add task reordering (drag and drop)
+- [x] Add task reordering (drag and drop) ✅
 
 Components created:
 - `pages/assignments/AssignmentEditor.tsx` - Create/edit assignments
@@ -299,8 +299,8 @@ Components:
 - [x] Add combined and individual metric charts (CPU, Memory, Disk) ✅
 - [x] Add export metrics to CSV ✅
 - [x] Add statistics summary (current, average, peak) ✅
-- [ ] Add custom dashboard layouts
-- [ ] Add metric comparison view
+- [x] Add custom dashboard layouts ✅
+- [x] Add metric comparison view ✅
 
 Component: `components/monitoring/MetricsCharts.tsx`
 Features:
@@ -309,6 +309,9 @@ Features:
 - Auto-refresh every minute
 - Sample data fallback when API unavailable
 - Export to CSV functionality
+- Custom dashboard layouts (drag & drop widget reordering, show/hide widgets, widget sizing)
+- Metric comparison view (overlay metrics on same chart, side-by-side stats)
+- Layout persistence via localStorage
 
 ### 7.5 User Management Enhancements ✅
 - [x] Bulk user import (CSV upload) ✅
