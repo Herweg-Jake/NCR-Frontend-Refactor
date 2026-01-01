@@ -541,3 +541,245 @@ class EmailTemplate(Base):
 
     # Relationships
     creator = relationship("User")
+
+
+# ============================================================================
+# FILE STORAGE SYSTEM
+# ============================================================================
+
+class FileStorageStatus(str, enum.Enum):
+    """File storage status enum"""
+    PENDING = "pending"       # Upload in progress
+    UPLOADED = "uploaded"     # Successfully uploaded
+    SCANNING = "scanning"     # Being scanned for viruses
+    CLEAN = "clean"           # Passed virus scan
+    INFECTED = "infected"     # Failed virus scan
+    DELETED = "deleted"       # Soft deleted
+    ERROR = "error"           # Upload/processing error
+
+
+class StoredFile(Base):
+    """Track all uploaded files in the system"""
+    __tablename__ = "stored_files"
+    __table_args__ = (
+        # Index for finding files by uploader
+        Index('ix_stored_files_uploader', 'uploaded_by'),
+        # Index for finding files by status
+        Index('ix_stored_files_status', 'status'),
+        # Index for finding files by entity (submission, assignment, etc.)
+        Index('ix_stored_files_entity', 'entity_type', 'entity_id'),
+        # Index for cleanup of orphaned files
+        Index('ix_stored_files_orphan', 'entity_type', 'is_orphan'),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    # File identity - unique key used for storage
+    file_key = Column(String(500), nullable=False, unique=True)  # UUID-based path/key
+
+    # Original file info
+    original_filename = Column(String(255), nullable=False)
+    file_extension = Column(String(50))  # e.g., ".pdf", ".py"
+    mime_type = Column(String(100))
+    file_size = Column(Integer, nullable=False)  # Size in bytes
+    file_hash = Column(String(64))  # SHA-256 hash for deduplication/integrity
+
+    # Storage info
+    storage_type = Column(String(20), default='local')  # 'local' or 's3'
+    storage_path = Column(String(1000))  # Full local path or S3 key
+    bucket_name = Column(String(255))  # S3 bucket if applicable
+
+    # Entity association (what this file is attached to)
+    entity_type = Column(String(50))  # 'submission', 'assignment', 'course_material'
+    entity_id = Column(Integer)
+    is_orphan = Column(Boolean, default=False)  # True if entity deleted but file remains
+
+    # Upload info
+    uploaded_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+    uploaded_at = Column(DateTime, default=func.now())
+    upload_ip = Column(INET)
+
+    # Status tracking
+    status = Column(Enum(FileStorageStatus, native_enum=False, length=20),
+                   default=FileStorageStatus.PENDING)
+    status_message = Column(Text)  # Error message or scan result
+
+    # Virus scanning
+    virus_scanned_at = Column(DateTime)
+    virus_scan_result = Column(Text)
+
+    # Access tracking
+    download_count = Column(Integer, default=0)
+    last_accessed_at = Column(DateTime)
+
+    # Soft delete
+    is_deleted = Column(Boolean, default=False)
+    deleted_at = Column(DateTime)
+    deleted_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+
+    # Metadata
+    metadata = Column(JSONB)  # Additional file metadata
+
+    # Relationships
+    uploader = relationship("User", foreign_keys=[uploaded_by])
+    deleter = relationship("User", foreign_keys=[deleted_by])
+
+
+# ============================================================================
+# WEBHOOK INTEGRATION SYSTEM
+# ============================================================================
+
+class WebhookEventType(str, enum.Enum):
+    """Webhook event types"""
+    # Assignment events
+    ASSIGNMENT_CREATED = "assignment.created"
+    ASSIGNMENT_UPDATED = "assignment.updated"
+    ASSIGNMENT_DELETED = "assignment.deleted"
+    ASSIGNMENT_PUBLISHED = "assignment.published"
+
+    # Submission events
+    SUBMISSION_CREATED = "submission.created"
+    SUBMISSION_UPDATED = "submission.updated"
+
+    # Grade events
+    GRADE_POSTED = "grade.posted"
+    GRADE_UPDATED = "grade.updated"
+
+    # VM events
+    VM_STARTED = "vm.started"
+    VM_STOPPED = "vm.stopped"
+    VM_CREATED = "vm.created"
+    VM_DELETED = "vm.deleted"
+
+    # User events
+    USER_CREATED = "user.created"
+    USER_UPDATED = "user.updated"
+    USER_ENROLLED = "user.enrolled"
+    USER_UNENROLLED = "user.unenrolled"
+
+    # Course events
+    COURSE_CREATED = "course.created"
+    COURSE_UPDATED = "course.updated"
+
+    # Alert events
+    ALERT_TRIGGERED = "alert.triggered"
+    ALERT_RESOLVED = "alert.resolved"
+
+
+class WebhookDeliveryStatus(str, enum.Enum):
+    """Webhook delivery status"""
+    PENDING = "pending"
+    SENDING = "sending"
+    SUCCESS = "success"
+    FAILED = "failed"
+    RETRYING = "retrying"
+
+
+class WebhookEndpoint(Base):
+    """Webhook endpoint configuration"""
+    __tablename__ = "webhook_endpoints"
+    __table_args__ = (
+        # Index for finding active webhooks
+        Index('ix_webhook_endpoints_active', 'is_active'),
+        # Index for finding webhooks by owner
+        Index('ix_webhook_endpoints_owner', 'created_by'),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    # Endpoint configuration
+    name = Column(String(255), nullable=False)
+    description = Column(Text)
+    url = Column(String(2000), nullable=False)
+
+    # Authentication
+    secret_key = Column(String(255))  # For HMAC signature
+    auth_header = Column(String(255))  # Optional auth header name
+    auth_token = Column(String(500))  # Optional bearer/API token
+
+    # Event subscriptions (stored as JSON array)
+    subscribed_events = Column(JSONB, nullable=False)  # List of WebhookEventType values
+
+    # Filtering
+    course_id = Column(Integer, ForeignKey("courses.id", ondelete="SET NULL"))  # Optional: only events for this course
+
+    # Status
+    is_active = Column(Boolean, default=True)
+
+    # Retry configuration
+    max_retries = Column(Integer, default=3)
+    retry_delay_seconds = Column(Integer, default=60)  # Initial retry delay
+    timeout_seconds = Column(Integer, default=30)
+
+    # Headers (custom headers as JSON)
+    custom_headers = Column(JSONB)
+
+    # Ownership
+    created_by = Column(Integer, ForeignKey("users.id"), nullable=False)
+    created_date = Column(DateTime, default=func.now())
+    updated_date = Column(DateTime, default=func.now(), onupdate=func.now())
+
+    # Stats
+    total_deliveries = Column(Integer, default=0)
+    successful_deliveries = Column(Integer, default=0)
+    failed_deliveries = Column(Integer, default=0)
+    last_delivery_at = Column(DateTime)
+    last_success_at = Column(DateTime)
+    last_failure_at = Column(DateTime)
+    last_error = Column(Text)
+
+    # Relationships
+    creator = relationship("User")
+    course = relationship("Course")
+    deliveries = relationship("WebhookDelivery", back_populates="endpoint", cascade="all, delete-orphan")
+
+
+class WebhookDelivery(Base):
+    """Webhook delivery attempt log"""
+    __tablename__ = "webhook_deliveries"
+    __table_args__ = (
+        # Index for finding pending deliveries
+        Index('ix_webhook_deliveries_status', 'status'),
+        # Index for finding deliveries by endpoint
+        Index('ix_webhook_deliveries_endpoint', 'endpoint_id'),
+        # Index for scheduled retries
+        Index('ix_webhook_deliveries_scheduled', 'status', 'scheduled_at'),
+        # Index for cleanup of old deliveries
+        Index('ix_webhook_deliveries_created', 'created_at'),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    endpoint_id = Column(Integer, ForeignKey("webhook_endpoints.id", ondelete="CASCADE"), nullable=False)
+
+    # Event details
+    event_type = Column(String(50), nullable=False)
+    event_id = Column(String(100), nullable=False)  # Unique ID for this event
+    payload = Column(JSONB, nullable=False)
+
+    # Delivery status
+    status = Column(Enum(WebhookDeliveryStatus, native_enum=False, length=20),
+                   default=WebhookDeliveryStatus.PENDING)
+
+    # Timing
+    created_at = Column(DateTime, default=func.now())
+    scheduled_at = Column(DateTime, default=func.now())  # When to attempt delivery
+    started_at = Column(DateTime)
+    completed_at = Column(DateTime)
+
+    # Retry tracking
+    attempt_count = Column(Integer, default=0)
+    max_attempts = Column(Integer, default=4)  # 1 initial + 3 retries
+    next_retry_at = Column(DateTime)
+
+    # Response details
+    response_status = Column(Integer)  # HTTP status code
+    response_body = Column(Text)  # First 10KB of response
+    response_time_ms = Column(Integer)  # Response time in milliseconds
+    error_message = Column(Text)
+
+    # Request details (for debugging)
+    request_headers = Column(JSONB)
+    request_signature = Column(String(255))
+
+    # Relationships
+    endpoint = relationship("WebhookEndpoint", back_populates="deliveries")
