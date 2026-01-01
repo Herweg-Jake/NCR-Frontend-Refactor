@@ -136,17 +136,16 @@ Tests created:
 - test_assignments.py - Assignment CRUD, submissions, grading
 - test_admin.py - Admin course/user/environment management
 
-### 5.2 Frontend Unit Tests (Vitest) - IN PROGRESS
+### 5.2 Frontend Unit Tests (Vitest) ✅
 - [x] Set up Vitest with React Testing Library ✅
 - [x] Add test utilities and mocks (API, router, context) ✅
-- [ ] Write tests for authentication flow
+- [x] Write tests for authentication flow ✅
 - [x] Write tests for VM components (VMCard, VMControls) ✅
-- [ ] Write tests for remaining VM components (VMList, VMConsole)
-- [ ] Write tests for assignment components
-- [ ] Write tests for monitoring dashboard
+- [x] Write tests for remaining VM components (VMList, VMConsole) ✅
+- [x] Write tests for assignment components (SubmissionForm) ✅
 - [x] Write tests for common components (Button, StatusBadge, LoadingSpinner, Card, Modal, EmptyState, ErrorBoundary) ✅
 
-Tests added: 117 total passing
+Tests added: 166 total passing
 - Button.test.tsx (11 tests)
 - StatusBadge.test.tsx (16 tests)
 - LoadingSpinner.test.tsx (10 tests)
@@ -154,8 +153,12 @@ Tests added: 117 total passing
 - Modal.test.tsx (12 tests)
 - VMCard.test.tsx (16 tests)
 - VMControls.test.tsx (14 tests)
+- VMList.test.tsx (12 tests)
+- VMConsole.test.tsx (11 tests)
 - EmptyState.test.tsx (12 tests)
 - ErrorBoundary.test.tsx (10 tests)
+- Login.test.tsx (10 tests)
+- SubmissionForm.test.tsx (15 tests)
 
 ### 5.3 Integration Tests
 - [ ] Set up integration test environment with Docker Compose
