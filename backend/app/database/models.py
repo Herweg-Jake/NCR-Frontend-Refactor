@@ -541,3 +541,85 @@ class EmailTemplate(Base):
 
     # Relationships
     creator = relationship("User")
+
+
+# ============================================================================
+# FILE STORAGE SYSTEM
+# ============================================================================
+
+class FileStorageStatus(str, enum.Enum):
+    """File storage status enum"""
+    PENDING = "pending"       # Upload in progress
+    UPLOADED = "uploaded"     # Successfully uploaded
+    SCANNING = "scanning"     # Being scanned for viruses
+    CLEAN = "clean"           # Passed virus scan
+    INFECTED = "infected"     # Failed virus scan
+    DELETED = "deleted"       # Soft deleted
+    ERROR = "error"           # Upload/processing error
+
+
+class StoredFile(Base):
+    """Track all uploaded files in the system"""
+    __tablename__ = "stored_files"
+    __table_args__ = (
+        # Index for finding files by uploader
+        Index('ix_stored_files_uploader', 'uploaded_by'),
+        # Index for finding files by status
+        Index('ix_stored_files_status', 'status'),
+        # Index for finding files by entity (submission, assignment, etc.)
+        Index('ix_stored_files_entity', 'entity_type', 'entity_id'),
+        # Index for cleanup of orphaned files
+        Index('ix_stored_files_orphan', 'entity_type', 'is_orphan'),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    # File identity - unique key used for storage
+    file_key = Column(String(500), nullable=False, unique=True)  # UUID-based path/key
+
+    # Original file info
+    original_filename = Column(String(255), nullable=False)
+    file_extension = Column(String(50))  # e.g., ".pdf", ".py"
+    mime_type = Column(String(100))
+    file_size = Column(Integer, nullable=False)  # Size in bytes
+    file_hash = Column(String(64))  # SHA-256 hash for deduplication/integrity
+
+    # Storage info
+    storage_type = Column(String(20), default='local')  # 'local' or 's3'
+    storage_path = Column(String(1000))  # Full local path or S3 key
+    bucket_name = Column(String(255))  # S3 bucket if applicable
+
+    # Entity association (what this file is attached to)
+    entity_type = Column(String(50))  # 'submission', 'assignment', 'course_material'
+    entity_id = Column(Integer)
+    is_orphan = Column(Boolean, default=False)  # True if entity deleted but file remains
+
+    # Upload info
+    uploaded_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+    uploaded_at = Column(DateTime, default=func.now())
+    upload_ip = Column(INET)
+
+    # Status tracking
+    status = Column(Enum(FileStorageStatus, native_enum=False, length=20),
+                   default=FileStorageStatus.PENDING)
+    status_message = Column(Text)  # Error message or scan result
+
+    # Virus scanning
+    virus_scanned_at = Column(DateTime)
+    virus_scan_result = Column(Text)
+
+    # Access tracking
+    download_count = Column(Integer, default=0)
+    last_accessed_at = Column(DateTime)
+
+    # Soft delete
+    is_deleted = Column(Boolean, default=False)
+    deleted_at = Column(DateTime)
+    deleted_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+
+    # Metadata
+    metadata = Column(JSONB)  # Additional file metadata
+
+    # Relationships
+    uploader = relationship("User", foreign_keys=[uploaded_by])
+    deleter = relationship("User", foreign_keys=[deleted_by])

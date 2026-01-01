@@ -59,6 +59,30 @@ class Settings(BaseSettings):
     EMAIL_FROM_NAME: str = "NCR Platform"
     EMAIL_ENABLED: bool = False  # Disabled by default for development
 
+    # File Storage settings
+    FILE_STORAGE_TYPE: str = "local"  # "local" or "s3"
+    FILE_STORAGE_PATH: str = "./uploads"  # Local storage path
+
+    # S3-compatible storage settings
+    S3_ENDPOINT_URL: str = ""  # e.g., "https://s3.amazonaws.com" or MinIO endpoint
+    S3_BUCKET_NAME: str = "ncr-uploads"
+    S3_ACCESS_KEY: str = ""
+    S3_SECRET_KEY: str = ""
+    S3_REGION: str = "us-east-1"
+    S3_PRESIGNED_URL_EXPIRY: int = 3600  # Seconds (1 hour default)
+
+    # File upload limits
+    MAX_FILE_SIZE_MB: int = 50  # Maximum file size in MB
+    MAX_FILES_PER_UPLOAD: int = 10  # Maximum files per upload request
+
+    # Allowed file types (comma-separated extensions or "*" for all)
+    ALLOWED_FILE_TYPES: str = ".pdf,.doc,.docx,.txt,.py,.java,.c,.cpp,.h,.js,.ts,.html,.css,.json,.xml,.zip,.tar,.gz,.png,.jpg,.jpeg,.gif"
+
+    # Virus scanning settings
+    VIRUS_SCAN_ENABLED: bool = False  # Enable ClamAV scanning
+    CLAMAV_HOST: str = "clamav"
+    CLAMAV_PORT: int = 3310
+
     @validator("SQLALCHEMY_DATABASE_URI", pre=True)
     def db_connection(cls, v, values):
         if v is not None:

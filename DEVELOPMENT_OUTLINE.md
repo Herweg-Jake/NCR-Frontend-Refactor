@@ -422,13 +422,30 @@ Features:
 - Admin queue management (view, cancel, cleanup)
 - Custom template support
 
-### 8.2 File Upload Handling
-- [ ] Set up file storage (local or S3-compatible)
-- [ ] Add file upload endpoint with size limits
-- [ ] Add file type validation
-- [ ] Add virus/malware scanning
-- [ ] Generate presigned URLs for secure access
-- [ ] Clean up orphaned files
+### 8.2 File Upload Handling ✅ COMPLETE
+- [x] Set up file storage (local or S3-compatible) ✅
+- [x] Add file upload endpoint with size limits ✅
+- [x] Add file type validation ✅
+- [x] Add virus/malware scanning hooks (ClamAV integration) ✅
+- [x] Generate presigned URLs for secure access ✅
+- [x] Clean up orphaned files ✅
+
+Implementation:
+- `app/config.py` - Added file storage configuration (local/S3, size limits, allowed types, ClamAV)
+- `app/database/models.py` - Added StoredFile model with FileStorageStatus enum
+- `app/core/file_storage.py` - File storage service with local/S3 support
+- `app/api/v1/files.py` - REST API for upload, download, metadata, deletion, admin management
+
+Features:
+- Dual storage support (local filesystem or S3-compatible)
+- File validation (size, type, extension)
+- SHA-256 hash for deduplication and integrity
+- ClamAV virus scanning (optional, async)
+- Presigned URL generation for S3
+- Access control based on entity ownership
+- Orphan file cleanup with dry-run support
+- Admin stats and file management endpoints
+- Audit logging for all file operations
 
 ### 8.3 Webhook Integrations
 - [ ] Add webhook configuration UI
