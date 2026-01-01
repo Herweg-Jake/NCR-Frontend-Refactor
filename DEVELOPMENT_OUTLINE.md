@@ -564,18 +564,39 @@ Features:
 - Colored output for monitoring
 - Safe restore with confirmation prompts
 
-### 9.4 Monitoring & Alerting
-- [ ] Set up external monitoring (UptimeRobot, Pingdom, etc.)
-- [ ] Configure alerting thresholds
-- [ ] Set up PagerDuty or similar for on-call
-- [ ] Add application performance monitoring (APM)
-- [ ] Create operational runbook
+### 9.4 Monitoring & Alerting ✅ COMPLETE
+- [x] Set up external monitoring (UptimeRobot, Pingdom, etc.) ✅
+- [x] Configure alerting thresholds ✅
+- [x] Set up PagerDuty or similar for on-call ✅
+- [x] Add application performance monitoring (APM) ✅
+- [x] Create operational runbook ✅
+
+Documentation:
+- `docs/MONITORING.md` - Comprehensive monitoring guide
+  - Internal health endpoints and scripts
+  - External monitoring setup (UptimeRobot, Pingdom, Healthchecks.io)
+  - Alerting thresholds and notification channels (Email, Slack, PagerDuty)
+  - APM options (Prometheus+Grafana, New Relic, Sentry)
+  - Log aggregation (Loki, ELK, Cloud logging)
+  - Grafana dashboard setup
+  - Monitoring checklist (daily, weekly, monthly)
+- `docs/RUNBOOK.md` - Operational runbook
+  - Incident classification (P1-P4)
+  - Service outage procedures
+  - Database issue resolution
+  - High resource usage remediation
+  - Authentication failure troubleshooting
+  - VM operations failure handling
+  - SSL certificate management
+  - Backup failure recovery
+  - Security incident response
+  - Escalation procedures and communication templates
 
 ### 9.5 Disaster Recovery
 - [ ] Document DR procedures
 - [ ] Set up off-site backups
 - [ ] Test DR procedures
-- [ ] Define escalation procedures
+- [x] Define escalation procedures ✅ (in RUNBOOK.md)
 
 ---
 
