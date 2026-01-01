@@ -1,0 +1,74 @@
+{
+  "description": "Baseline performance metrics for NCR Platform",
+  "created": "2025-12-31",
+  "environment": "development",
+  "thresholds": {
+    "http_req_duration": {
+      "p95": 500,
+      "p99": 1000,
+      "unit": "ms",
+      "description": "HTTP request duration"
+    },
+    "http_req_failed": {
+      "max_rate": 0.01,
+      "unit": "ratio",
+      "description": "HTTP request failure rate (< 1%)"
+    },
+    "http_reqs": {
+      "min_rate": 100,
+      "unit": "rps",
+      "description": "Minimum requests per second"
+    }
+  },
+  "endpoint_baselines": {
+    "health": {
+      "p95": 100,
+      "p99": 200,
+      "description": "Health check endpoint - should be fastest"
+    },
+    "login": {
+      "p95": 500,
+      "p99": 1000,
+      "description": "Authentication - includes password hashing"
+    },
+    "vm_list": {
+      "p95": 400,
+      "p99": 800,
+      "description": "VM list - may include Proxmox API calls"
+    },
+    "assignments_list": {
+      "p95": 300,
+      "p99": 600,
+      "description": "Assignment list - database query"
+    },
+    "metrics": {
+      "p95": 500,
+      "p99": 1000,
+      "description": "Monitoring metrics - aggregation queries"
+    }
+  },
+  "websocket_baselines": {
+    "connect_time": {
+      "p95": 500,
+      "p99": 1000,
+      "unit": "ms"
+    },
+    "message_latency": {
+      "p95": 100,
+      "p99": 200,
+      "unit": "ms"
+    }
+  },
+  "load_capacity": {
+    "normal_vus": 10,
+    "stress_vus": 50,
+    "peak_vus": 100,
+    "description": "Expected virtual user capacity levels"
+  },
+  "notes": [
+    "Baselines should be updated after each production release",
+    "Performance tests should run against staging before each deploy",
+    "Regression is defined as >20% increase in p95 response times",
+    "WebSocket tests require the server to have WS endpoints enabled"
+  ]
+}

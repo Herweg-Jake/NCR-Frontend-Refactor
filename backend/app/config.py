@@ -48,6 +48,17 @@ class Settings(BaseSettings):
     # Security
     SECRET_KEY: str  # For CSRF token signing
 
+    # Email settings
+    SMTP_HOST: str = "localhost"
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_TLS: bool = True
+    SMTP_SSL: bool = False
+    EMAIL_FROM_ADDRESS: str = "noreply@ncr.edu"
+    EMAIL_FROM_NAME: str = "NCR Platform"
+    EMAIL_ENABLED: bool = False  # Disabled by default for development
+
     @validator("SQLALCHEMY_DATABASE_URI", pre=True)
     def db_connection(cls, v, values):
         if v is not None:

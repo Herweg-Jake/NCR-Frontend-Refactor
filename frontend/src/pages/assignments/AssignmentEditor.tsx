@@ -27,6 +27,8 @@ import {
   Paperclip,
   X,
   Download,
+  ChevronUp,
+  ChevronDown,
 } from 'lucide-react';
 
 interface TaskFormData {
@@ -45,6 +47,11 @@ interface AttachmentFile {
   type: string;
   file?: File; // For new uploads
   url?: string; // For existing attachments
+}
+
+interface DragState {
+  draggedIndex: number | null;
+  dragOverIndex: number | null;
 }
 
 // Get appropriate icon for file type
@@ -95,6 +102,10 @@ export const AssignmentEditor: React.FC = () => {
   const [showPreview, setShowPreview] = useState(false);
   const [attachments, setAttachments] = useState<AttachmentFile[]>([]);
   const [isDragging, setIsDragging] = useState(false);
+  const [taskDragState, setTaskDragState] = useState<DragState>({
+    draggedIndex: null,
+    dragOverIndex: null,
+  });
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Handle file selection
@@ -131,6 +142,63 @@ export const AssignmentEditor: React.FC = () => {
 
   const removeAttachment = (id: string) => {
     setAttachments(prev => prev.filter(a => a.id !== id));
+  };
+
+  // Task drag and drop handlers
+  const handleTaskDragStart = (e: React.DragEvent, index: number) => {
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', String(index));
+    setTaskDragState({ draggedIndex: index, dragOverIndex: null });
+  };
+
+  const handleTaskDragOver = (e: React.DragEvent, index: number) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    if (taskDragState.dragOverIndex !== index) {
+      setTaskDragState(prev => ({ ...prev, dragOverIndex: index }));
+    }
+  };
+
+  const handleTaskDragEnd = () => {
+    setTaskDragState({ draggedIndex: null, dragOverIndex: null });
+  };
+
+  const handleTaskDrop = (e: React.DragEvent, dropIndex: number) => {
+    e.preventDefault();
+    const dragIndex = taskDragState.draggedIndex;
+
+    if (dragIndex === null || dragIndex === dropIndex) {
+      setTaskDragState({ draggedIndex: null, dragOverIndex: null });
+      return;
+    }
+
+    setFormData(prev => {
+      const newTasks = [...prev.tasks];
+      const [draggedTask] = newTasks.splice(dragIndex, 1);
+      newTasks.splice(dropIndex, 0, draggedTask);
+
+      // Update order values
+      return {
+        ...prev,
+        tasks: newTasks.map((task, i) => ({ ...task, order: i })),
+      };
+    });
+
+    setTaskDragState({ draggedIndex: null, dragOverIndex: null });
+  };
+
+  const moveTask = (fromIndex: number, direction: 'up' | 'down') => {
+    const toIndex = direction === 'up' ? fromIndex - 1 : fromIndex + 1;
+    if (toIndex < 0 || toIndex >= formData.tasks.length) return;
+
+    setFormData(prev => {
+      const newTasks = [...prev.tasks];
+      [newTasks[fromIndex], newTasks[toIndex]] = [newTasks[toIndex], newTasks[fromIndex]];
+      return {
+        ...prev,
+        tasks: newTasks.map((task, i) => ({ ...task, order: i })),
+      };
+    });
   };
 
   // Fetch existing assignment if editing
@@ -737,14 +805,45 @@ export const AssignmentEditor: React.FC = () => {
                 {formData.tasks.map((task, index) => (
                   <div
                     key={index}
-                    className="p-4 border border-gray-200 dark:border-gray-700 rounded-lg space-y-3"
+                    draggable
+                    onDragStart={(e) => handleTaskDragStart(e, index)}
+                    onDragOver={(e) => handleTaskDragOver(e, index)}
+                    onDragEnd={handleTaskDragEnd}
+                    onDrop={(e) => handleTaskDrop(e, index)}
+                    className={`p-4 border rounded-lg space-y-3 transition-all ${
+                      taskDragState.draggedIndex === index
+                        ? 'opacity-50 border-blue-500 bg-blue-50 dark:bg-blue-900/20'
+                        : taskDragState.dragOverIndex === index && taskDragState.draggedIndex !== null
+                        ? 'border-blue-400 border-2 bg-blue-50 dark:bg-blue-900/10'
+                        : 'border-gray-200 dark:border-gray-700'
+                    }`}
                   >
                     <div className="flex items-center gap-2">
-                      <GripVertical className="h-5 w-5 text-gray-400 cursor-grab" />
+                      <GripVertical className="h-5 w-5 text-gray-400 cursor-grab hover:text-gray-600 dark:hover:text-gray-300" />
                       <span className="font-medium text-gray-700 dark:text-gray-300">
                         Task {index + 1}
                       </span>
                       <div className="flex-1" />
+                      <div className="flex items-center gap-1">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => moveTask(index, 'up')}
+                          disabled={index === 0}
+                          className="text-gray-500 hover:text-gray-700 disabled:opacity-30"
+                        >
+                          <ChevronUp className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => moveTask(index, 'down')}
+                          disabled={index === formData.tasks.length - 1}
+                          className="text-gray-500 hover:text-gray-700 disabled:opacity-30"
+                        >
+                          <ChevronDown className="h-4 w-4" />
+                        </Button>
+                      </div>
                       <Button
                         variant="ghost"
                         size="sm"

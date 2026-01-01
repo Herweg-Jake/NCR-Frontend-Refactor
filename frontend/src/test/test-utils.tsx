@@ -1,6 +1,6 @@
-import React, { ReactElement } from 'react'
+import React, { ReactElement, createContext, useContext, useState } from 'react'
 import { render, RenderOptions } from '@testing-library/react'
-import { BrowserRouter } from 'react-router-dom'
+import { BrowserRouter, MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
 // Create a new QueryClient for each test
@@ -18,6 +18,154 @@ const createTestQueryClient = () =>
     },
   })
 
+// Mock Auth Context for testing
+interface MockAuthContextType {
+  user: typeof mockUser | null;
+  isAuthenticated: boolean;
+  isLoading: boolean;
+  isAdmin: boolean;
+  isInstructor: boolean;
+  isStudent: boolean;
+  login: (credentials: { username: string; password: string }) => Promise<void>;
+  logout: () => Promise<void>;
+  checkAuth: () => Promise<void>;
+  error: string | null;
+}
+
+const MockAuthContext = createContext<MockAuthContextType | null>(null);
+
+export const useMockAuth = () => {
+  const context = useContext(MockAuthContext);
+  if (!context) {
+    throw new Error('useMockAuth must be used within MockAuthProvider');
+  }
+  return context;
+};
+
+interface MockAuthProviderProps {
+  children: React.ReactNode;
+  initialUser?: typeof mockUser | null;
+  isAuthenticated?: boolean;
+  isLoading?: boolean;
+  loginMock?: (credentials: { username: string; password: string }) => Promise<void>;
+  logoutMock?: () => Promise<void>;
+}
+
+export const MockAuthProvider: React.FC<MockAuthProviderProps> = ({
+  children,
+  initialUser = null,
+  isAuthenticated: initialAuth = false,
+  isLoading: initialLoading = false,
+  loginMock,
+  logoutMock,
+}) => {
+  const [user, setUser] = useState(initialUser);
+  const [isAuthenticated, setIsAuthenticated] = useState(initialAuth);
+  const [isLoading, setIsLoading] = useState(initialLoading);
+  const [error, setError] = useState<string | null>(null);
+
+  const login = loginMock || (async () => {
+    setUser(mockUser);
+    setIsAuthenticated(true);
+  });
+
+  const logout = logoutMock || (async () => {
+    setUser(null);
+    setIsAuthenticated(false);
+  });
+
+  const checkAuth = async () => {};
+
+  const value: MockAuthContextType = {
+    user,
+    isAuthenticated,
+    isLoading,
+    isAdmin: user?.role === 'admin',
+    isInstructor: user?.role === 'instructor',
+    isStudent: user?.role === 'student',
+    login,
+    logout,
+    checkAuth,
+    error,
+  };
+
+  return (
+    <MockAuthContext.Provider value={value}>
+      {children}
+    </MockAuthContext.Provider>
+  );
+};
+
+// Mock Notification Context for testing
+interface MockNotification {
+  id: string;
+  type: 'success' | 'error' | 'warning' | 'info';
+  message: string;
+  description?: string;
+}
+
+interface MockNotificationContextType {
+  notifications: MockNotification[];
+  showNotification: (notification: Omit<MockNotification, 'id'>) => void;
+  addNotification: (notification: { type: string; title?: string; message?: string }) => void;
+  removeNotification: (id: string) => void;
+  clearNotifications: () => void;
+}
+
+const MockNotificationContext = createContext<MockNotificationContextType | null>(null);
+
+export const useMockNotification = () => {
+  const context = useContext(MockNotificationContext);
+  if (!context) {
+    throw new Error('useMockNotification must be used within MockNotificationProvider');
+  }
+  return context;
+};
+
+interface MockNotificationProviderProps {
+  children: React.ReactNode;
+  showNotificationMock?: (notification: Omit<MockNotification, 'id'>) => void;
+}
+
+export const MockNotificationProvider: React.FC<MockNotificationProviderProps> = ({
+  children,
+  showNotificationMock,
+}) => {
+  const [notifications, setNotifications] = useState<MockNotification[]>([]);
+
+  const showNotification = showNotificationMock || ((notification: Omit<MockNotification, 'id'>) => {
+    setNotifications(prev => [...prev, { ...notification, id: `test-${Date.now()}` }]);
+  });
+
+  const addNotification = (notification: { type: string; title?: string; message?: string }) => {
+    showNotification({
+      type: notification.type as MockNotification['type'],
+      message: notification.title || notification.message || '',
+      description: notification.title ? notification.message : undefined,
+    });
+  };
+
+  const removeNotification = (id: string) => {
+    setNotifications(prev => prev.filter(n => n.id !== id));
+  };
+
+  const clearNotifications = () => {
+    setNotifications([]);
+  };
+
+  return (
+    <MockNotificationContext.Provider value={{
+      notifications,
+      showNotification,
+      addNotification,
+      removeNotification,
+      clearNotifications,
+    }}>
+      {children}
+    </MockNotificationContext.Provider>
+  );
+};
+
 interface AllTheProvidersProps {
   children: React.ReactNode
 }
@@ -32,10 +180,51 @@ const AllTheProviders: React.FC<AllTheProvidersProps> = ({ children }) => {
   )
 }
 
+interface CustomRenderOptions extends Omit<RenderOptions, 'wrapper'> {
+  initialEntries?: string[];
+  authState?: {
+    user?: typeof mockUser | null;
+    isAuthenticated?: boolean;
+    isLoading?: boolean;
+  };
+}
+
 const customRender = (
   ui: ReactElement,
-  options?: Omit<RenderOptions, 'wrapper'>
-) => render(ui, { wrapper: AllTheProviders, ...options })
+  options?: CustomRenderOptions
+) => {
+  const { initialEntries, authState, ...renderOptions } = options || {};
+
+  const Wrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+    const queryClient = createTestQueryClient();
+    const Router = initialEntries ? MemoryRouter : BrowserRouter;
+    const routerProps = initialEntries ? { initialEntries } : {};
+
+    return (
+      <QueryClientProvider client={queryClient}>
+        <Router {...routerProps}>
+          <MockNotificationProvider>
+            <MockAuthProvider
+              initialUser={authState?.user}
+              isAuthenticated={authState?.isAuthenticated}
+              isLoading={authState?.isLoading}
+            >
+              {children}
+            </MockAuthProvider>
+          </MockNotificationProvider>
+        </Router>
+      </QueryClientProvider>
+    );
+  };
+
+  return render(ui, { wrapper: Wrapper, ...renderOptions });
+};
+
+// Render with auth context for components that need authentication mocks
+export const renderWithAuth = (
+  ui: ReactElement,
+  options?: CustomRenderOptions
+) => customRender(ui, options)
 
 // Re-export everything
 export * from '@testing-library/react'
