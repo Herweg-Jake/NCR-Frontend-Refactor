@@ -419,3 +419,125 @@ class SystemSetting(Base):
 
     # Relationships
     updater = relationship("User")
+
+
+# ============================================================================
+# EMAIL NOTIFICATION SYSTEM
+# ============================================================================
+
+class EmailPreference(Base):
+    """User email notification preferences"""
+    __tablename__ = "email_preferences"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, unique=True)
+
+    # Notification type preferences (True = send email)
+    assignment_created = Column(Boolean, default=True)
+    assignment_due_reminder = Column(Boolean, default=True)
+    assignment_graded = Column(Boolean, default=True)
+    submission_received = Column(Boolean, default=True)  # For instructors
+    vm_ready = Column(Boolean, default=True)
+    vm_error = Column(Boolean, default=True)
+    system_alerts = Column(Boolean, default=True)
+    weekly_summary = Column(Boolean, default=False)
+
+    # Reminder timing preferences
+    due_reminder_hours = Column(Integer, default=24)  # Hours before due date
+
+    # Email digest preferences
+    digest_enabled = Column(Boolean, default=False)
+    digest_frequency = Column(String(20), default='daily')  # immediate, daily, weekly
+
+    # Global email opt-out
+    email_enabled = Column(Boolean, default=True)
+
+    created_date = Column(DateTime, default=func.now())
+    updated_date = Column(DateTime, default=func.now(), onupdate=func.now())
+
+    # Relationships
+    user = relationship("User")
+
+
+class EmailQueueStatus(str, enum.Enum):
+    """Email queue status enum"""
+    PENDING = "pending"
+    SENDING = "sending"
+    SENT = "sent"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+class EmailQueue(Base):
+    """Email queue for async processing with retry logic"""
+    __tablename__ = "email_queue"
+    __table_args__ = (
+        # Index for processing pending emails
+        Index('ix_email_queue_status_scheduled', 'status', 'scheduled_at'),
+        # Index for cleanup of old sent emails
+        Index('ix_email_queue_sent_date', 'sent_at'),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    recipient_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
+    recipient_email = Column(String(255), nullable=False)
+    recipient_name = Column(String(255))
+
+    # Email content
+    subject = Column(String(500), nullable=False)
+    body_html = Column(Text)
+    body_text = Column(Text)
+
+    # Email type for tracking
+    email_type = Column(String(50), nullable=False)  # assignment_due, grade_posted, etc.
+    related_type = Column(String(50))  # assignment, submission, vm
+    related_id = Column(Integer)
+
+    # Status tracking
+    status = Column(Enum(EmailQueueStatus, native_enum=False, length=20), default=EmailQueueStatus.PENDING)
+
+    # Scheduling
+    scheduled_at = Column(DateTime, default=func.now())
+
+    # Retry logic
+    retry_count = Column(Integer, default=0)
+    max_retries = Column(Integer, default=3)
+    last_error = Column(Text)
+
+    # Timestamps
+    created_at = Column(DateTime, default=func.now())
+    sent_at = Column(DateTime)
+
+    # Priority (lower = higher priority)
+    priority = Column(Integer, default=5)
+
+    # Relationships
+    recipient = relationship("User")
+
+
+class EmailTemplate(Base):
+    """Customizable email templates"""
+    __tablename__ = "email_templates"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(100), nullable=False, unique=True)
+    description = Column(Text)
+    email_type = Column(String(50), nullable=False)  # assignment_due, grade_posted, etc.
+
+    # Template content (supports Jinja2 variables)
+    subject_template = Column(String(500), nullable=False)
+    body_html_template = Column(Text, nullable=False)
+    body_text_template = Column(Text)
+
+    # Template variables documentation
+    available_variables = Column(JSONB)  # List of variables that can be used
+
+    is_active = Column(Boolean, default=True)
+    is_system = Column(Boolean, default=False)  # System templates can't be deleted
+
+    created_by = Column(Integer, ForeignKey("users.id"))
+    created_date = Column(DateTime, default=func.now())
+    updated_date = Column(DateTime, default=func.now(), onupdate=func.now())
+
+    # Relationships
+    creator = relationship("User")

@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 # Import all API routers
 from app.api.v1 import (
     auth, auth_dev, vm, vm_operations, instructor_vm, admin,
-    websocket, ssh_websocket, assignments, monitoring
+    websocket, ssh_websocket, assignments, monitoring, email
 )
 from app.config import settings
 from app.database import engine, Base
@@ -160,6 +160,9 @@ app.include_router(assignments.router, prefix="/api/v1", tags=["Assignments"])
 
 # Phase 2: Monitoring and Metrics
 app.include_router(monitoring.router, prefix="/api/v1/monitoring", tags=["Monitoring"])
+
+# Email Notifications
+app.include_router(email.router, prefix="/api/v1", tags=["Email"])
 
 
 # Root endpoint
