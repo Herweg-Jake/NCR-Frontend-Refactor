@@ -167,7 +167,7 @@ Tests added: 166 total passing
 - [ ] Write WebSocket integration tests
 - [ ] Test VM lifecycle operations end-to-end
 
-### 5.4 End-to-End Tests (Playwright) ✅
+### 5.4 End-to-End Tests (Playwright) ✅ COMPLETE
 - [x] Set up Playwright with test fixtures ✅
 - [x] Write E2E tests for login/logout flow ✅
 - [x] Write E2E tests for VM management workflow ✅
@@ -175,7 +175,7 @@ Tests added: 166 total passing
 - [x] Write E2E tests for assignment submission flow ✅
 - [x] Write E2E tests for instructor grading flow ✅
 - [x] Write E2E tests for admin user management ✅
-- [ ] Add visual regression tests for key pages
+- [x] Add visual regression tests for key pages ✅
 
 E2E Test Files Created:
 - `e2e/auth.setup.ts` - Authentication setup for different roles
@@ -186,6 +186,7 @@ E2E Test Files Created:
 - `e2e/assignment-submission.spec.ts` - Assignment list, detail, submission flow tests
 - `e2e/instructor-grading.spec.ts` - Grading dashboard, rubric grading, bulk grading tests
 - `e2e/admin-management.spec.ts` - User/course/environment management tests
+- `e2e/visual-regression.spec.ts` - Screenshot comparison tests for all key pages
 
 Configuration:
 - `playwright.config.ts` - Multi-browser testing (Chrome, Firefox, Safari, Mobile)
