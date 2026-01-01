@@ -83,6 +83,11 @@ class Settings(BaseSettings):
     CLAMAV_HOST: str = "clamav"
     CLAMAV_PORT: int = 3310
 
+    # Webhook settings
+    WEBHOOKS_ENABLED: bool = True  # Enable webhook system
+    WEBHOOK_MAX_PAYLOAD_SIZE: int = 1048576  # 1MB max payload size
+    WEBHOOK_DEFAULT_TIMEOUT: int = 30  # Default timeout in seconds
+
     @validator("SQLALCHEMY_DATABASE_URI", pre=True)
     def db_connection(cls, v, values):
         if v is not None:

@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 # Import all API routers
 from app.api.v1 import (
     auth, auth_dev, vm, vm_operations, instructor_vm, admin,
-    websocket, ssh_websocket, assignments, monitoring, email, files
+    websocket, ssh_websocket, assignments, monitoring, email, files, webhooks
 )
 from app.config import settings
 from app.database import engine, Base
@@ -88,6 +88,7 @@ app = FastAPI(
         {"name": "SSH WebSocket", "description": "SSH terminal WebSocket connections"},
         {"name": "Email", "description": "Email notifications and preferences"},
         {"name": "Files", "description": "File upload, download, and management"},
+        {"name": "Webhooks", "description": "Webhook endpoint management and delivery"},
     ],
     contact={
         "name": "NCR Platform",
@@ -169,6 +170,9 @@ app.include_router(email.router, prefix="/api/v1", tags=["Email"])
 # File Storage
 app.include_router(files.router, prefix="/api/v1", tags=["Files"])
 
+# Webhooks
+app.include_router(webhooks.router, prefix="/api/v1", tags=["Webhooks"])
+
 
 # Root endpoint
 @app.get("/")
@@ -187,6 +191,7 @@ async def root():
             "monitoring": "/api/v1/monitoring",
             "email": "/api/v1/email",
             "files": "/api/v1/files",
+            "webhooks": "/api/v1/webhooks",
             "websocket": "/api/v1/ws"
         },
         "phase": "2"
