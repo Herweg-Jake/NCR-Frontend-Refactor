@@ -12,11 +12,15 @@ This document outlines all remaining work needed to make the Nevada Cyber Range 
 
 **Priority: CRITICAL - Must complete before any user testing**
 **Estimated Effort: 1-2 days**
+**Status: PREPARATION COMPLETE - Ready for Docker testing**
 
 ### 3.1 Backend Container Fix
-- [ ] Rebuild Docker containers to install `psutil` dependency
+- [x] Fix missing gunicorn dependency in requirements.txt ✅
+- [x] Add security scanning tools (bandit, safety, ruff) to requirements ✅
+- [ ] Rebuild Docker containers to install updated dependencies
   ```bash
   docker compose up -d --build backend
+  # or use: make dev-rebuild
   ```
 - [x] Fix Dockerfile CMD to use production app (`app_main` vs `main`) ✅
 - [x] Fix CORS wildcard vulnerability (remove `"*"`, use configurable origins) ✅
@@ -31,14 +35,30 @@ This document outlines all remaining work needed to make the Nevada Cyber Range 
 - [x] Update docker-compose.yml to use `${VAR:?}` syntax for required secrets ✅
 - [x] Document required environment variables in README.md ✅
 - [x] Add root `.gitignore` to prevent committing `.env` files ✅
+- [x] Create `.env.development` with sensible development defaults ✅
+- [x] Create security scanning script (`scripts/security-check.sh`) ✅
 
-### 3.3 End-to-End Feature Verification
+### 3.3 Developer Experience Improvements
+- [x] Create comprehensive Makefile with all common commands ✅
+- [x] Create pre-commit hooks configuration (`.pre-commit-config.yaml`) ✅
+- [x] Create verification script (`scripts/verify-installation.sh`) ✅
+- [x] Create quick-start guide (`QUICKSTART.md`) ✅
+
+### 3.4 End-to-End Feature Verification
 - [ ] Test authentication flow (login, logout, token refresh)
 - [ ] Test VM operations (start, stop, restart, console access)
 - [ ] Test assignment creation and viewing
 - [ ] Test monitoring dashboard displays real data
 - [ ] Test notification bell functionality
 - [ ] Verify role-based access (student vs instructor vs admin)
+
+**To verify when Docker is available:**
+```bash
+make setup           # First-time setup
+make dev             # Start development environment
+make verify          # Run verification script
+make security-scan   # Run security checks
+```
 
 ---
 
