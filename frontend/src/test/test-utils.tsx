@@ -61,8 +61,8 @@ export const MockAuthProvider: React.FC<MockAuthProviderProps> = ({
 }) => {
   const [user, setUser] = useState(initialUser);
   const [isAuthenticated, setIsAuthenticated] = useState(initialAuth);
-  const [isLoading, setIsLoading] = useState(initialLoading);
-  const [error, setError] = useState<string | null>(null);
+  const [isLoading] = useState(initialLoading);
+  const [error] = useState<string | null>(null);
 
   const login = loginMock || (async () => {
     setUser(mockUser);
@@ -165,20 +165,6 @@ export const MockNotificationProvider: React.FC<MockNotificationProviderProps> =
     </MockNotificationContext.Provider>
   );
 };
-
-interface AllTheProvidersProps {
-  children: React.ReactNode
-}
-
-const AllTheProviders: React.FC<AllTheProvidersProps> = ({ children }) => {
-  const queryClient = createTestQueryClient()
-
-  return (
-    <QueryClientProvider client={queryClient}>
-      <BrowserRouter>{children}</BrowserRouter>
-    </QueryClientProvider>
-  )
-}
 
 interface CustomRenderOptions extends Omit<RenderOptions, 'wrapper'> {
   initialEntries?: string[];

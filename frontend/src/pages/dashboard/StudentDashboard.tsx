@@ -9,7 +9,7 @@ import { Card, CardHeader, CardContent } from '@/components/common/Card/Card';
 import { Tabs } from '@/components/common/Tabs/Tabs';
 import { VM } from '@/types/vm';
 import { Task } from '@/types/task';
-import { CheckCircle, Circle, ChevronRight, ChevronDown } from 'lucide-react';
+import { CheckCircle, Circle, ChevronRight } from 'lucide-react';
 
 export const StudentDashboard: React.FC = () => {
   const { user } = useAuth();
@@ -20,8 +20,6 @@ export const StudentDashboard: React.FC = () => {
     { id: 2, title: 'Configure firewall rules', completed: false, environmentId: 1, order: 2 },
     { id: 3, title: 'Set up monitoring tools', completed: false, environmentId: 1, order: 3 },
   ]);
-  const [expandedCourse, setExpandedCourse] = useState<number | null>(null);
-
   const { vms, environments, isLoading } = useVMList(selectedEnvironmentId);
 
   // Auto-select first environment

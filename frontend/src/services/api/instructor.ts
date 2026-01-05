@@ -3,9 +3,6 @@ import {
   InstructorCourse,
   CourseStudents,
   CourseStats,
-  StudentWithEnvironments,
-  VMControlRequest,
-  BatchControlRequest,
   BatchControlResponse,
   StudentEnvironment,
 } from '@/types/instructor';

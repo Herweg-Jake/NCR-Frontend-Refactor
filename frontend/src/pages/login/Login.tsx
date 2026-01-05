@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate, Navigate } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/common/Button/Button';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/common/Card/Card';
@@ -7,10 +7,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { useNotification } from '@/context/NotificationContext';
-import { Lock, User, AlertCircle } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 
 export const LoginPage: React.FC = () => {
-  const navigate = useNavigate();
   const { login, isAuthenticated, isLoading } = useAuth();
   const { showNotification } = useNotification();
   const [credentials, setCredentials] = useState({ username: '', password: '' });
@@ -31,7 +30,7 @@ export const LoginPage: React.FC = () => {
     }
 
     try {
-      await login(credentials);
+      await login(credentials.username, credentials.password);
 
       // Login successful - user is redirected by AuthContext
       showNotification({

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { monitoringService } from '@/services/api/monitoring';
 import { Card } from '@/components/common/Card';

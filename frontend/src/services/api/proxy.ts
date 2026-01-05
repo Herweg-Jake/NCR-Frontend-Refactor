@@ -1,7 +1,7 @@
 import { apiClient } from './client';
-import { ProxyRoute, ProxyService } from '@/types/proxy';
+import { ProxyRoute, ProxyService as ProxyServiceType } from '@/types/proxy';
 
-class ProxyService {
+class ProxyServiceImpl {
   async getRoutes(): Promise<ProxyRoute[]> {
     // This would connect to the NCR-Proxy service
     const proxyUrl = import.meta.env.VITE_PROXY_URL || 'http://localhost:8001';
@@ -13,7 +13,7 @@ class ProxyService {
     return apiClient.post(`${proxyUrl}/routes`, route);
   }
 
-  async updateRoute(containerId: string, services: ProxyService[]): Promise<void> {
+  async updateRoute(containerId: string, services: ProxyServiceType[]): Promise<void> {
     const proxyUrl = import.meta.env.VITE_PROXY_URL || 'http://localhost:8001';
     return apiClient.put(`${proxyUrl}/routes/${containerId}/services`, services);
   }
@@ -29,4 +29,4 @@ class ProxyService {
   }
 }
 
-export const proxyService = new ProxyService();
+export const proxyService = new ProxyServiceImpl();

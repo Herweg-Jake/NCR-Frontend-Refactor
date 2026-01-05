@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 interface Tab {
   id: string;
   label: string;
+  icon?: React.ReactNode;
   content: React.ReactNode;
 }
 

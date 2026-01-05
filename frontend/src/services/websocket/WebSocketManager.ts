@@ -362,7 +362,7 @@ class WebSocketManager {
     return () => this.errorHandlers.delete(handler);
   }
 
-  private once(event: 'connection', handler: ConnectionHandler): void {
+  private once(_event: 'connection', handler: ConnectionHandler): void {
     const wrapper: ConnectionHandler = (connected) => {
       handler(connected);
       this.connectionHandlers.delete(wrapper);

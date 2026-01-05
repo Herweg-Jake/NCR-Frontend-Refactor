@@ -51,7 +51,7 @@ requests==2.31.0
 python-keycloak==3.9.0
 cors==1.0.1
 paramiko==3.4.0
-psutil==6.1.1
+psutil>=6.0.0,<6.1.0
 
 # Testing dependencies
 pytest==8.3.4
