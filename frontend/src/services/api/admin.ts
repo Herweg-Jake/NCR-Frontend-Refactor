@@ -1,5 +1,15 @@
 import { apiClient } from './client';
-import { Course, Instructor, ClassCreationData, UserVMData } from '@/types/admin';
+import { Instructor, ClassCreationData, UserVMData } from '@/types/admin';
+
+export interface Course {
+  id: number;
+  name: string;
+  semester: string;
+  year: number;
+  instructor_id?: number;
+  student_count?: number;
+  running_vm_count?: number;
+}
 
 export interface ProxmoxNode {
   name: string;
@@ -272,10 +282,10 @@ class AdminService {
   async getInstructors(): Promise<Instructor[]> {
     const users = await this.getAllUsers('instructor');
     return users.map(user => ({
-      id: user.id.toString(),
+      id: user.id,
+      username: user.username,
       name: `${user.first_name} ${user.last_name}`,
       email: user.email,
-      courses: user.course_count || 0,
     }));
   }
 
