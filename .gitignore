@@ -19,6 +19,21 @@ Thumbs.db
 *.swo
 *~
 
+# Node
+node_modules/
+package-lock.json
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.eggs/
+dist/
+build/
+
 # Logs
 *.log
 logs/
@@ -30,3 +45,10 @@ data/
 tmp/
 temp/
 *.tmp
+
+# Test artifacts
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
