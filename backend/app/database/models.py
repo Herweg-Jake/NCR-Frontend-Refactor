@@ -618,7 +618,7 @@ class StoredFile(Base):
     deleted_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"))
 
     # Metadata
-    metadata = Column(JSONB)  # Additional file metadata
+    file_metadata = Column(JSONB)  # Additional file metadata
 
     # Relationships
     uploader = relationship("User", foreign_keys=[uploaded_by])

@@ -41,7 +41,10 @@ export default defineConfig({
   optimizeDeps: {
     esbuildOptions: {
       target: 'esnext', // Support top-level await in dependencies
+      supported: {
+        'top-level-await': true, // Explicitly enable top-level await
+      },
     },
-    include: ['@novnc/novnc'], // Include noVNC with CommonJS transformation
+    exclude: ['@novnc/novnc'], // Exclude noVNC from pre-bundling to avoid top-level await issues
   },
 });
