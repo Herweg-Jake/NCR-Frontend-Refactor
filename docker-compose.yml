@@ -58,7 +58,7 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: 6379
       # Security - SECRET_KEY is required
-      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY is required - generate with: openssl rand -hex 32}
+      SECRET_KEY: "${SECRET_KEY:?SECRET_KEY is required - generate with openssl rand -hex 32}"
       # Frontend URL
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
       # Keycloak settings
