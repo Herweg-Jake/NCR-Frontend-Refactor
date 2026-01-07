@@ -27,7 +27,7 @@ if not audit_logger.handlers:
     audit_logger.addHandler(handler)
 
     # Also log to console in development
-    if settings.ENVIRONMENT.lower() == "development":
+    if settings.ENVIRONMENT.lower() in ("development", "local"):
         console_handler = logging.StreamHandler()
         console_handler.setLevel(logging.INFO)
         console_handler.setFormatter(formatter)

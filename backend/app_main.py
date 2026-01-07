@@ -106,7 +106,7 @@ if settings.FRONTEND_URL not in cors_origins:
     cors_origins.append(settings.FRONTEND_URL)
 
 # In development mode, add common localhost URLs for convenience
-if settings.ENVIRONMENT.lower() == "development":
+if settings.ENVIRONMENT.lower() in ("development", "local"):
     dev_origins = ["http://localhost:3000", "http://localhost:5173"]
     for origin in dev_origins:
         if origin not in cors_origins:
@@ -141,7 +141,8 @@ async def healthcheck():
 app.include_router(auth.router, prefix="/api/v1/auth", tags=["Authentication"])
 
 # Only include dev auth endpoint in development mode (security: bypasses Keycloak)
-if settings.ENVIRONMENT.lower() == "development":
+# Accept both "development" and "local" as valid development environments
+if settings.ENVIRONMENT.lower() in ("development", "local"):
     app.include_router(auth_dev.router, prefix="/api/v1/auth", tags=["Authentication (Dev)"])
 
 # VM endpoints
