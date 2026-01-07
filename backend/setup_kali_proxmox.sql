@@ -4,7 +4,7 @@
 -- First, create a test course
 INSERT INTO courses (course_name, instructor_id, semester, year, is_active)
 VALUES ('Cybersecurity Lab - Fall 2025',
-        (SELECT id FROM users WHERE role='instructor' LIMIT 1),
+        (SELECT id FROM users WHERE role='INSTRUCTOR' LIMIT 1),
         'Fall',
         2025,
         true)
@@ -44,7 +44,7 @@ VALUES (
     (SELECT id FROM users WHERE username='student' LIMIT 1),
     (SELECT id FROM courses WHERE course_name='Cybersecurity Lab - Fall 2025' LIMIT 1),
     'Kali Linux - Security Lab',
-    'started',  -- Assume it's running
+    'STARTED',  -- Assume it's running
     'qemu',     -- Change to 'lxc' if it's a container
     '192.168.102.90',
     -- UPDATE THESE VALUES:
