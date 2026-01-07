@@ -45,6 +45,6 @@ export default defineConfig({
         'top-level-await': true, // Explicitly enable top-level await
       },
     },
-    exclude: ['@novnc/novnc'], // Exclude noVNC from pre-bundling to avoid top-level await issues
+    include: ['@novnc/novnc', '@xterm/xterm', '@xterm/addon-fit'], // Include in pre-bundling to convert CommonJS to ESM
   },
 });
