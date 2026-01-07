@@ -16,8 +16,6 @@ import {
 } from 'lucide-react';
 import { useNotification } from '@/hooks/useNotification';
 import { SSHConsole } from './SSHConsole';
-// @ts-ignore - noVNC CommonJS module
-import RFB from '@novnc/novnc/lib/rfb.js';
 
 interface VMConsoleProps {
   vm: VM;
@@ -72,6 +70,9 @@ export const VMConsole: React.FC<VMConsoleProps> = ({ vm, onClose, className = '
       if (!canvasRef.current) {
         throw new Error('Canvas container not ready');
       }
+
+      // Dynamically import noVNC to handle top-level await
+      const { default: RFB } = await import('@novnc/novnc/lib/rfb.js');
 
       if (!RFB) {
         throw new Error('Failed to load noVNC library');
