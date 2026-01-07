@@ -17,6 +17,13 @@ interface UserEnvironmentsResponse {
       console_url: string;
       node?: string;
       last_accessed?: string;
+      // VM specs from Proxmox
+      cpu_cores?: number;
+      memory_gb?: number;
+      cpu?: number;
+      memory?: number;
+      maxmem?: number;
+      uptime?: number;
     }>;
   }>;
 }
@@ -33,13 +40,19 @@ const mockUserEnvironmentsResponse: UserEnvironmentsResponse = {
         {
           id: 1,
           name: 'kalitest',
-          status: 'stopped',
+          status: 'running',
           vm_type: 'lxc',
           ip_address: '192.168.102.90',
           vmid: 951,
           console_url: '/ssh/1',
           node: 'pve6',
           last_accessed: new Date().toISOString(),
+          cpu_cores: 2,
+          memory_gb: 4,
+          cpu: 0.15,
+          memory: 1073741824,
+          maxmem: 4294967296,
+          uptime: 3600,
         },
       ],
     },
@@ -101,6 +114,13 @@ class VMService {
             console_url: env.console_url,
             ip_address: env.ip_address,
             vm_type: env.vm_type as any,
+            // VM specs from Proxmox
+            cpu_cores: env.cpu_cores,
+            memory_gb: env.memory_gb,
+            cpu: env.cpu,
+            memory: env.memory,
+            maxmem: env.maxmem,
+            uptime: env.uptime,
           });
         }
       });

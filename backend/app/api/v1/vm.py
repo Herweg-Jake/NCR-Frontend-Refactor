@@ -42,14 +42,18 @@ def get_vm_specs_from_proxmox(proxmox, env):
             config = node.qemu(env.vmid).config.get()
             status = node.qemu(env.vmid).status.current.get()
 
+        # Get the actual status from Proxmox
+        proxmox_status = status.get('status', 'unknown')
+
         # Extract specs
         specs = {
             "cpu_cores": config.get('cores', config.get('cpus', 1)),
             "memory_gb": round(config.get('memory', 0) / 1024, 1) if config.get('memory') else None,
+            "proxmox_status": proxmox_status,  # Return the actual Proxmox status
         }
 
         # Add runtime stats if VM is running
-        if status.get('status') == 'running':
+        if proxmox_status == 'running':
             specs.update({
                 "cpu": status.get('cpu', 0),  # CPU usage as fraction (0-1)
                 "memory": status.get('mem', 0),  # Current memory in bytes
@@ -195,10 +199,13 @@ async def get_user_environments(request: Request, db: Session = Depends(get_db))
                 # Generate console URL for each environment
                 console_url = f"/api/v1/vm/console/{env.id}"
 
+                # Start with database status
+                vm_status = map_status_to_frontend(env.status)
+
                 env_data = {
                     "id": env.id,
                     "name": env.instance_name,
-                    "status": map_status_to_frontend(env.status),
+                    "status": vm_status,
                     "vm_type": env.vm_type,
                     "ip_address": env.ip_address,
                     "vmid": env.vmid,
@@ -213,6 +220,9 @@ async def get_user_environments(request: Request, db: Session = Depends(get_db))
                 # Fetch VM specs from Proxmox if available
                 if proxmox:
                     specs = get_vm_specs_from_proxmox(proxmox, env)
+                    # Use Proxmox status if available (overrides database status)
+                    if 'proxmox_status' in specs:
+                        env_data["status"] = specs.pop('proxmox_status')
                     env_data.update(specs)
 
                 course_data["environments"].append(env_data)
