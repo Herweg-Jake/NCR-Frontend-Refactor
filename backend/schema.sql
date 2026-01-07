@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS users (
     first_name VARCHAR NOT NULL,
     last_name VARCHAR NOT NULL,
     email VARCHAR UNIQUE NOT NULL,
-    role VARCHAR NOT NULL CHECK (role IN ('student', 'admin', 'instructor')),
+    role VARCHAR NOT NULL CHECK (role IN ('STUDENT', 'ADMIN', 'INSTRUCTOR')),
     created_date TIMESTAMP DEFAULT NOW(),
     is_active BOOLEAN DEFAULT TRUE
 );
@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS environments (
     student_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     course_id INTEGER NOT NULL REFERENCES courses(id),
     instance_name VARCHAR NOT NULL,
-    status VARCHAR NOT NULL DEFAULT 'undefined' CHECK (status IN ('undefined', 'started', 'stopped', 'deleted', 'error')),
+    status VARCHAR NOT NULL DEFAULT 'UNDEFINED' CHECK (status IN ('UNDEFINED', 'STARTED', 'STOPPED', 'DELETED', 'ERROR')),
     vm_type VARCHAR NOT NULL,  -- 'qemu' or 'lxc'
     ip_address VARCHAR,
     vmid INTEGER NOT NULL,
@@ -66,17 +66,17 @@ CREATE INDEX IF NOT EXISTS idx_environments_status ON environments(status);
 
 -- Insert a test admin user (password: 'admin' - hash this properly in production!)
 INSERT INTO users (username, password, first_name, last_name, email, role, is_active)
-VALUES ('admin', 'admin', 'Admin', 'User', 'admin@ncr.edu', 'admin', true)
+VALUES ('admin', 'admin', 'Admin', 'User', 'admin@ncr.edu', 'ADMIN', true)
 ON CONFLICT (username) DO NOTHING;
 
 -- Insert a test student user (password: 'student')
 INSERT INTO users (username, password, first_name, last_name, email, role, is_active)
-VALUES ('student', 'student', 'Test', 'Student', 'student@ncr.edu', 'student', true)
+VALUES ('student', 'student', 'Test', 'Student', 'student@ncr.edu', 'STUDENT', true)
 ON CONFLICT (username) DO NOTHING;
 
 -- Insert a test instructor user (password: 'instructor')
 INSERT INTO users (username, password, first_name, last_name, email, role, is_active)
-VALUES ('instructor', 'instructor', 'Test', 'Instructor', 'instructor@ncr.edu', 'instructor', true)
+VALUES ('instructor', 'instructor', 'Test', 'Instructor', 'instructor@ncr.edu', 'INSTRUCTOR', true)
 ON CONFLICT (username) DO NOTHING;
 
 -- Display created users

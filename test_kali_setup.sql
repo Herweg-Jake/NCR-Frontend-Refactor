@@ -8,7 +8,7 @@
 -- If you need to create a test user, uncomment below:
 /*
 INSERT INTO users (username, password, first_name, last_name, email, role, is_active)
-VALUES ('testuser', 'password', 'Test', 'User', 'test@ncr.edu', 'student', true)
+VALUES ('testuser', 'password', 'Test', 'User', 'test@ncr.edu', 'STUDENT', true)
 ON CONFLICT (username) DO NOTHING;
 */
 
@@ -39,7 +39,7 @@ VALUES (
     1,  -- Change this to your test user's ID
     1,  -- Change this to your test course's ID
     'Kali Linux - Security Lab',
-    'started',  -- Set as started since it should be running
+    'STARTED',  -- Set as started since it should be running
     'qemu',  -- Change to 'lxc' if it's a container
     '192.168.102.90',  -- Your Kali machine IP
     100,  -- IMPORTANT: Replace with actual VMID from Proxmox (check Proxmox web UI)
