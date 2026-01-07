@@ -112,8 +112,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             username: 'admin',
             email: 'admin@unr.edu',
             role: 'admin',
-            first_name: 'Admin',
-            last_name: 'User',
+            name: 'Admin User',
           };
         } else if (username === 'instructor') {
           mockUser = {
@@ -121,17 +120,17 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             username: 'instructor',
             email: 'instructor@unr.edu',
             role: 'instructor',
-            first_name: 'Instructor',
-            last_name: 'User',
+            name: 'Test Instructor',
           };
         } else {
+          // Capitalize first letter of username for display name
+          const displayName = username.charAt(0).toUpperCase() + username.slice(1);
           mockUser = {
             id: '3',
             username: username,
             email: `${username}@unr.edu`,
             role: 'student',
-            first_name: username,
-            last_name: 'User',
+            name: `${displayName} Student`,
           };
         }
         
