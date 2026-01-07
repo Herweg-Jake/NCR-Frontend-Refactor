@@ -21,53 +21,25 @@ interface UserEnvironmentsResponse {
   }>;
 }
 
-// Mock data for development/testing
+// Mock data for development/testing - matches seed_jake_environment.py
 const mockUserEnvironmentsResponse: UserEnvironmentsResponse = {
   courses: [
     {
       id: 1,
-      name: 'Introduction to Cybersecurity',
-      semester: 'Spring',
-      year: 2026,
+      name: 'CS450',
+      semester: 'Fall',
+      year: 2025,
       environments: [
         {
-          id: 101,
-          name: 'Kali Linux Lab',
-          status: 'running',
-          vm_type: 'qemu',
-          ip_address: '192.168.1.101',
-          vmid: 1001,
-          console_url: '/vnc/101',
-          node: 'node1',
+          id: 1,
+          name: 'kalitest',
+          status: 'stopped',
+          vm_type: 'lxc',
+          ip_address: '192.168.102.90',
+          vmid: 951,
+          console_url: '/ssh/1',
+          node: 'pve6',
           last_accessed: new Date().toISOString(),
-        },
-        {
-          id: 102,
-          name: 'Windows Server Lab',
-          status: 'stopped',
-          vm_type: 'qemu',
-          ip_address: '192.168.1.102',
-          vmid: 1002,
-          console_url: '/vnc/102',
-          node: 'node1',
-        },
-      ],
-    },
-    {
-      id: 2,
-      name: 'Network Security',
-      semester: 'Spring',
-      year: 2026,
-      environments: [
-        {
-          id: 201,
-          name: 'Firewall Lab',
-          status: 'stopped',
-          vm_type: 'qemu',
-          ip_address: '192.168.2.101',
-          vmid: 2001,
-          console_url: '/vnc/201',
-          node: 'node2',
         },
       ],
     },
@@ -179,13 +151,12 @@ class VMService {
     if (import.meta.env.VITE_ENABLE_MOCK_DATA === 'true') {
       console.log('Mock mode: Getting console config for', envId);
       await new Promise(resolve => setTimeout(resolve, 500));
-      // Return mock console config matching ConsoleConfig interface
+      // Return mock console config for kalitest (SSH connection)
       return {
-        connection_type: 'vnc',
-        ticket: 'mock-ticket-' + Date.now(),
-        wsUrl: `ws://localhost:5900/vnc/${envId}`,
-        port: 5900,
-        ip_address: '192.168.1.101',
+        connection_type: 'ssh',
+        ssh_username: 'jake',
+        ssh_port: 22,
+        ip_address: '192.168.102.90',
       };
     }
     // Production API uses environment ID
