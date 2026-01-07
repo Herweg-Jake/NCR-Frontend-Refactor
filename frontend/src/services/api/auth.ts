@@ -2,10 +2,10 @@ import { apiClient } from './client';
 import { User, LoginCredentials, AuthResponse } from '@/types/user';
 
 class AuthService {
-  async login(credentials: LoginCredentials): Promise<AuthResponse> {
+  async login(username: string, password: string): Promise<AuthResponse> {
     // Use development login endpoint (doesn't require Keycloak)
     // For production with Keycloak, change to '/auth/login'
-    return apiClient.post<AuthResponse>('/auth/login-dev', credentials);
+    return apiClient.post<AuthResponse>('/auth/login-dev', { username, password });
   }
 
   async logout(): Promise<void> {
