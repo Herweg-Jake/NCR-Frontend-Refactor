@@ -49,7 +49,7 @@ python-jose[cryptography]==3.3.0
 passlib[bcrypt]==1.7.4
 aioredis==2.0.1
 requests==2.31.0
-python-keycloak==3.9.0
+python-keycloak==7.0.1
 cors==1.0.1
 paramiko==3.4.0
 psutil>=6.0.0,<6.1.0
